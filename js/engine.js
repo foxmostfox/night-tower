@@ -554,7 +554,8 @@ export class Game {
       r.firing = false;
       if (!r.alive || this.time < r.silencedUntil) continue;
       const dps = this.turretDps(r);
-      if (dps > 0 && dist(g, r.doorFront) <= this.cfg.TURRET_RANGE) {
+      // стріляють лише по привиду, що прийшов саме до цих дверей (а не пролітає повз)
+      if (dps > 0 && g.target === r && dist(g, r.doorFront) <= this.cfg.TURRET_RANGE) {
         g.hp -= dps * dt;
         r.coins += this.atmIncome(r) * dt;     // банкомат платить, поки турелі стріляють
         r.firing = true;
