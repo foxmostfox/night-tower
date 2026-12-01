@@ -116,3 +116,10 @@ img.px { image-rendering: pixelated; image-rendering: crisp-edges; }
   box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
 .opt .cur { font-size: 11px; color: var(--muted); }
 #coins .en { color: #7fd8ff; margin-left: 10px; }
+#homeBtn { position: absolute; right: 10px; top: -46px; background: var(--btn-on); color: var(--text);
+  border: 0; border-radius: 20px; padding: 8px 14px; font-size: 14px; font-weight: 600; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.tabs button { background: var(--btn); color: var(--muted); border: 2px solid transparent; border-radius: 10px;
+  padding: 7px 4px; font-size: 13px; font-weight: 600; }
+.tabs button.on { color: var(--text); border-color: var(--btn-on); background: #3a2f78; }
+.opt .price { text-align: right; line-height: 1.25; }

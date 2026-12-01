@@ -23,52 +23,54 @@ export class Result {
 }
 
 // ---------- мапа ----------
-// shapes — форма кожної пари кімнат [стовпчики, ряди]. Ліва кімната пари — дзеркало правої.
-export function buildMap(shapes, cfg, names) {
+// Кімнати стоять уздовж коридору: зліва і справа — кожна сторона своя (карта не дзеркальна).
+// masks — масив форм кімнат (з CONFIG.ROOM_MASKS), по черзі: спершу лівий бік, потім правий.
+export function buildMap(masks, cfg, leftCount, rightShift = 0) {
   const c = cfg;
-  const maxCols = Math.max(...c.ROOM_SHAPES.map(s => s[0]));
-  const slotW = maxCols * c.CELL + c.ROOM_PAD + c.ROOM_DOOR_SIDE + 12;       // місце під кімнату з кожного боку
+  const maxCols = Math.max(...Object.values(c.ROOM_MASKS).map(m => m[0].length));
+  const slotW = c.ROOM_DOOR_SIDE + maxCols * c.CELL + c.ROOM_PAD + 12;  // місце під кімнату з кожного боку
   const W = slotW * 2 + c.CORRIDOR_W;
   const cx = slotW + c.CORRIDOR_W / 2;
   const rooms = [];
-  let y = c.LAIR_H;
-  shapes.forEach(([cols, rows], pair) => {
-    const roomW = cols * c.CELL + c.ROOM_PAD + c.ROOM_DOOR_SIDE + 12;
-    const roomH = rows * c.CELL + c.ROOM_HEAD + c.ROOM_PAD + 12;
-    for (const isLeft of [true, false]) {
-      const idx = rooms.length;
-      const wallX = isLeft ? slotW : slotW + c.CORRIDOR_W;     // стіна з дверима (до коридору)
-      const x = isLeft ? wallX - roomW : wallX;
-      const dir = isLeft ? -1 : 1;                             // куди «всередину» кімнати від стіни
-      const rect = { x: x + 6, y: y + 6, w: roomW - 12, h: roomH - 12 };
-      const gx = isLeft ? rect.x + rect.w - c.ROOM_DOOR_SIDE - cols * c.CELL : rect.x + c.ROOM_DOOR_SIDE;
-      const gy = rect.y + c.ROOM_HEAD;
-      const dy = gy + (rows * c.CELL) / 2;
-      // клітинки: номер = ряд × cols + стовпчик; стовпчик 0 — біля дверей
-      const cells = [];
-      for (let r = 0; r < rows; r++) {
-        for (let col = 0; col < cols; col++) {
-          const screenCol = isLeft ? cols - 1 - col : col;
-          const cell = { x: gx + screenCol * c.CELL, y: gy + r * c.CELL, w: c.CELL, h: c.CELL };
-          cell.cx = cell.x + c.CELL / 2;
-          cell.cy = cell.y + c.CELL / 2;
-          cells.push(cell);
-        }
+  const colY = { L: c.LAIR_H, R: c.LAIR_H + rightShift };
+  masks.forEach((mask, idx) => {
+    const isLeft = idx < leftCount;
+    const side = isLeft ? "L" : "R";
+    const rows = mask.length, cols = mask[0].length, mid = Math.floor(rows / 2);
+    const y = colY[side];
+    const wallX = isLeft ? slotW : slotW + c.CORRIDOR_W;     // стіна з дверима (до коридору)
+    const dir = isLeft ? -1 : 1;                             // куди «всередину» кімнати від стіни
+    const gw = cols * c.CELL, gh = rows * c.CELL;
+    const gx = isLeft ? wallX - c.ROOM_DOOR_SIDE - gw : wallX + c.ROOM_DOOR_SIDE;
+    const gy = y + c.ROOM_PAD;
+    const dy = gy + mid * c.CELL + c.CELL / 2;
+    // клітинки за маскою; спершу ближчі до дверей (бот ставить турелі ближче до дверей)
+    const list = [];
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        if (mask[r][col] !== "#") continue;
+        const sc = isLeft ? cols - 1 - col : col;
+        const cell = { x: gx + sc * c.CELL, y: gy + r * c.CELL, w: c.CELL, h: c.CELL, col, row: r };
+        cell.cx = cell.x + c.CELL / 2;
+        cell.cy = cell.y + c.CELL / 2;
+        list.push(cell);
       }
-      const bedCell = Math.floor(rows / 2) * cols + cols - 1;  // посередині, найдалі від дверей
-      rooms.push({
-        idx, pair, name: names[idx], side: isLeft ? "L" : "R", cols, rows,
-        rect, cellRects: cells, bedCell,
-        door: { x: wallX, y: dy },
-        doorFront: { x: wallX - dir * 30, y: dy },  // де стоїть привид (у коридорі)
-        doorInside: { x: wallX + dir * 40, y: dy },
-        center: { x: x + roomW / 2, y: dy },
-        passage: { x: wallX - 50, y: dy - c.DOOR_W / 2, w: 100, h: c.DOOR_W },
-      });
     }
-    y += roomH + c.ROOM_GAP;
+    list.sort((a, b) => a.col - b.col || Math.abs(a.row - mid) - Math.abs(b.row - mid) || a.row - b.row);
+    const bedCell = list.findIndex(q => q.col === cols - 1 && q.row === mid);
+    const entry = { x: isLeft ? gx + gw - 2 : wallX, y: dy - c.DOOR_W / 2, w: c.ROOM_DOOR_SIDE + 2, h: c.DOOR_W };
+    const rect = { x: Math.min(gx, entry.x), y: gy, w: gw + c.ROOM_DOOR_SIDE, h: gh };   // рамка всієї кімнати
+    rooms.push({
+      idx, side, cols, rows, rect, entry, cellRects: list, bedCell,
+      door: { x: wallX, y: dy },
+      doorFront: { x: wallX - dir * 30, y: dy },  // де стоїть привид (у коридорі)
+      doorInside: { x: entry.x + entry.w / 2, y: dy },
+      center: { x: list[bedCell].cx, y: list[bedCell].cy },
+      passage: { x: wallX - 50, y: dy - c.DOOR_W / 2, w: 100, h: c.DOOR_W },
+    });
+    colY[side] = gy + gh + c.ROOM_PAD + c.ROOM_GAP;
   });
-  const hallY = y;
+  const hallY = Math.max(colY.L, colY.R);
   const H = hallY + c.HALL_H;
   const corridor = { x: slotW, y: 0, w: c.CORRIDOR_W, h: hallY + 60 };
   const hall = { x: 0, y: hallY, w: W, h: c.HALL_H };
@@ -86,15 +88,17 @@ export class Game {
     this.runner = c.RUNNERS[runner];
     this.rand = makeRng(seed);
 
-    const pairs = this.randInt(c.ROOM_PAIRS_MIN, c.ROOM_PAIRS_MAX);
-    const shapes = this.shuffle([...c.ROOM_SHAPES]).slice(0, pairs);   // кожна пара — своя форма
-    const n = pairs * 2;
-    const names = this.shuffle([...c.ROOM_NAMES]).slice(0, n);
-    this.map = buildMap(shapes, c, names);
+    const n = this.randInt(c.ROOMS_MIN, c.ROOMS_MAX);
+    // форми по колу з перемішаного списку — сусідні кімнати різні
+    const kinds = this.shuffle(Object.keys(c.ROOM_MASKS));
+    const masks = Array.from({ length: n }, (_, i) => c.ROOM_MASKS[kinds[i % kinds.length]]);
+    const leftCount = this.pick([Math.floor(n / 2), Math.ceil(n / 2)]);
+    this.map = buildMap(masks, c, leftCount, Math.round(this.rand() * c.CELL * 3));
     this.rooms = this.map.rooms.map(m => ({
       ...m, owner: null, alive: false, coins: 0, energy: 0, bed: 1, doorLvl: 1, doorHp: c.DOOR_HP[0],
-      cells: new Array(m.cols * m.rows).fill(null),   // null або {type, lvl, spent}
+      cells: new Array(m.cellRects.length).fill(null),   // null або {type, lvl, spent}
       repairReadyAt: 0, silencedUntil: 0, passive: {}, firing: false, hitFlash: 0,
+      crossReadyAt: 0, domeReadyAt: 0, domeUntil: 0,
     }));
 
     this.phase = "spawn";            // spawn → night → over
@@ -137,7 +141,7 @@ export class Game {
     this.ghost = {
       id: gid, kind: c.GHOSTS[gid], level: 1, bonus: 0, hp: 0, state: "hidden",
       x: this.map.cx, y: this.map.lair.y + this.map.lair.h / 2, path: [], target: null,
-      timer: 0, retargetTimer: 0, screamTimer: 0, face: 1,
+      timer: 0, retargetTimer: 0, screamTimer: 0, face: 1, stunUntil: 0,
     };
     this.ghost.hp = this.ghostMaxHp();
     this.event(`🏃 Біжи! ${c.SPAWN_SECONDS} с, щоб забігти в кімнату. Цієї ночі: ${this.ghost.kind.emoji} ${this.ghost.kind.name}`);
@@ -168,12 +172,27 @@ export class Game {
     return s;
   }
   countCells(room, type) { return room.cells.filter(c => c && c.type === type).length; }
-  income(room) { return this.cfg.BED_INCOME[room.bed - 1] * (room.passive.income_mult ?? 1); }
-  doorMax(room) { return Math.round(this.cfg.DOOR_HP[room.doorLvl - 1] * (room.passive.door_hp_mult ?? 1)); }
+  has(room, type) { return this.countCells(room, type) > 0; }
+  bedIncome(room) { return this.cfg.BED_INCOME[room.bed - 1] * (room.passive.income_mult ?? 1); }
+  oreIncome(room) {
+    let s = 0;
+    for (const cell of room.cells) if (cell && this.cfg.BUILDINGS[cell.type].coins) s += this.cfg.BUILDINGS[cell.type].coins[0];
+    return s;
+  }
+  income(room) { return this.bedIncome(room) + this.oreIncome(room); }   // монет/с (ліжко + руди)
+  doorMax(room) {
+    const shield = this.has(room, "shield") ? 1 + this.cfg.BUILDINGS.shield.door_mult : 1;
+    return Math.round(this.cfg.DOOR_HP[room.doorLvl - 1] * (room.passive.door_hp_mult ?? 1) * shield);
+  }
   doorRegen(room) { return this.sumCells(room, "table", "regen"); }
   armor(room) { return Math.min(this.cfg.FREEZE_MAX_REDUCE, this.sumCells(room, "freezer", "reduce")); }
   energyIncome(room) { return this.sumCells(room, "solar", "energy"); }
-  turretDps(room) { return this.sumCells(room, "turret", "damage") * (room.passive.turret_mult ?? 1); }
+  turretDps(room) {
+    const g = this.ghost;
+    const siren = this.has(room, "siren") && g?.state === "attacking" && g.target === room
+      ? 1 + this.cfg.BUILDINGS.siren.boost : 1;
+    return this.sumCells(room, "turret", "damage") * (room.passive.turret_mult ?? 1) * siren;
+  }
   /** Скільки монет/с дають банкомати, поки турелі стріляють. */
   atmIncome(room) {
     let lv = 0;
@@ -190,21 +209,44 @@ export class Game {
   }
   ghostSpeed() { return this.cfg.GHOST_SPEED * (this.ghost.kind.speed_mult ?? 1); }
 
-  // ---- ціни (null = максимум або неможливо) ----
-  priceBed(r) { return this.cfg.BED_UPGRADE_COST[r.bed - 1] ?? null; }
-  priceDoor(r) { return this.cfg.DOOR_UPGRADE_COST[r.doorLvl - 1] ?? null; }
+  // ---- ціни: {coins, energy} або null (= максимум) ----
+  /** Скільки енергії просить прокачка на рівень lvl (ліжко, двері, турель). */
+  levelEnergy(lvl) {
+    const c = this.cfg;
+    return lvl >= c.ENERGY_LEVEL_FROM ? c.ENERGY_LEVEL_START * 2 ** (lvl - c.ENERGY_LEVEL_FROM) : 0;
+  }
+  costBed(r) {
+    const p = this.cfg.BED_UPGRADE_COST[r.bed - 1];
+    return p == null ? null : { coins: p, energy: this.levelEnergy(r.bed + 1) };
+  }
+  costDoor(r) {
+    const p = this.cfg.DOOR_UPGRADE_COST[r.doorLvl - 1];
+    return p == null ? null : { coins: p, energy: this.levelEnergy(r.doorLvl + 1) };
+  }
+  costBuild(r, type) {
+    const B = this.cfg.BUILDINGS[type];
+    const p = Math.round(B.cost[0] * (1 + this.cfg.BUILD_PRICE_GROWTH * this.countCells(r, type)));
+    return B.currency === "energy" ? { coins: 0, energy: p } : { coins: p, energy: 0 };
+  }
+  costUpgrade(r, i) {
+    const cell = r.cells[i];
+    if (!cell) return null;
+    const B = this.cfg.BUILDINGS[cell.type];
+    const p = B.cost[cell.lvl];
+    if (p == null) return null;
+    const cost = B.currency === "energy" ? { coins: 0, energy: p } : { coins: p, energy: 0 };
+    if (cell.type === "turret") cost.energy += this.levelEnergy(cell.lvl + 1);
+    return cost;
+  }
+  canAfford(r, cost) { return !!cost && r.coins >= cost.coins && r.energy >= cost.energy; }
+  // старі короткі назви (головна валюта)
+  priceBed(r) { return this.costBed(r)?.coins ?? null; }
+  priceDoor(r) { return this.costDoor(r)?.coins ?? null; }
+  priceBuild(r, type) { const k = this.costBuild(r, type); return k.coins || k.energy; }
+  priceUpgrade(r, i) { const k = this.costUpgrade(r, i); return k ? k.coins || k.energy : null; }
   priceRepair(r) {
     const c = this.cfg;
     return Math.max(1, Math.round(c.REPAIR_COST * c.REPAIR_COST_GROWTH ** (r.doorLvl - 1) * (r.passive.repair_cost_mult ?? 1)));
-  }
-  priceBuild(r, type) {
-    const B = this.cfg.BUILDINGS[type];
-    return Math.round(B.cost[0] * (1 + this.cfg.BUILD_PRICE_GROWTH * this.countCells(r, type)));
-  }
-  priceUpgrade(r, i) {
-    const cell = r.cells[i];
-    if (!cell) return null;
-    return this.cfg.BUILDINGS[cell.type].cost[cell.lvl] ?? null;
   }
   freeCells(r) {
     const out = [];
@@ -217,10 +259,14 @@ export class Game {
     if (this.phase === "over") return new Result(false, "Гра скінчилась");
     if (!room || !room.alive) return new Result(false, "Спершу забіжи в кімнату");
     const c = this.cfg;
-    const pay = (price, cur = "coins") => {
-      if (price == null) return new Result(false, "Вже максимум");
-      if (room[cur] < price) return new Result(false, `Треба ${price} ${cur === "energy" ? "⚡" : "🪙"}`);
-      room[cur] -= price;
+    const pay = cost => {
+      if (cost == null) return new Result(false, "Вже максимум");
+      const lack = [];
+      if (room.coins < cost.coins) lack.push(`${cost.coins} 🪙`);
+      if (room.energy < cost.energy) lack.push(`${cost.energy} ⚡`);
+      if (lack.length) return new Result(false, `Треба ${lack.join(" і ")}`);
+      room.coins -= cost.coins;
+      room.energy -= cost.energy;
       return null;
     };
     const keepDoorRatio = fn => {         // будівлі міняють макс. HP — HP дверей зсуваємо разом
@@ -231,11 +277,11 @@ export class Game {
     let err;
     switch (action) {
       case "bed":
-        if ((err = pay(this.priceBed(room)))) return err;
+        if ((err = pay(this.costBed(room)))) return err;
         room.bed++;
         return new Result(true, `🛏️ Ліжко → рівень ${room.bed}`);
       case "door":
-        if ((err = pay(this.priceDoor(room)))) return err;
+        if ((err = pay(this.costDoor(room)))) return err;
         room.doorLvl++;
         room.doorHp = this.doorMax(room);
         return new Result(true, `🚪 Двері → рівень ${room.doorLvl}`);
@@ -244,7 +290,7 @@ export class Game {
         if (room.doorHp >= mx) return new Result(false, "Двері цілі");
         if (this.time < room.repairReadyAt)
           return new Result(false, `Ремонт через ${Math.ceil(room.repairReadyAt - this.time)} с`);
-        if ((err = pay(this.priceRepair(room)))) return err;
+        if ((err = pay({ coins: this.priceRepair(room), energy: 0 }))) return err;
         room.doorHp = Math.min(mx, room.doorHp + mx * c.REPAIR_FRACTION);
         room.repairReadyAt = this.time + c.REPAIR_COOLDOWN * (room.passive.repair_cooldown_mult ?? 1);
         return new Result(true, "🔨 Підлатано");
@@ -257,18 +303,18 @@ export class Game {
         if (room.cells[i]) return new Result(false, "Клітинка зайнята");
         if (B.max != null && this.countCells(room, arg.type) >= B.max)
           return new Result(false, `Більше ${B.max} не можна`);
-        const price = this.priceBuild(room, arg.type);
-        if ((err = pay(price, B.currency))) return err;
-        keepDoorRatio(() => { room.cells[i] = { type: arg.type, lvl: 1, spent: price }; });
+        const cost = this.costBuild(room, arg.type);
+        if ((err = pay(cost))) return err;
+        keepDoorRatio(() => { room.cells[i] = { type: arg.type, lvl: 1, spent: cost.coins || cost.energy }; });
         return new Result(true, `${B.emoji} ${B.name} збудовано`);
       }
       case "upgrade": {                  // arg = номер клітинки
         const cell = room.cells[arg];
         if (!cell) return new Result(false, "Тут порожньо");
         const B = c.BUILDINGS[cell.type];
-        const price = this.priceUpgrade(room, arg);
-        if ((err = pay(price, B.currency))) return err;
-        keepDoorRatio(() => { cell.lvl++; cell.spent += price; });
+        const cost = this.costUpgrade(room, arg);
+        if ((err = pay(cost))) return err;
+        keepDoorRatio(() => { cell.lvl++; cell.spent += B.currency === "energy" ? cost.energy : cost.coins; });
         return new Result(true, `${B.emoji} ${B.name} → рівень ${cell.lvl}`);
       }
       case "sell": {                     // arg = номер клітинки
@@ -299,7 +345,7 @@ export class Game {
     if (inRect(m.hall, p, r) || inRect({ ...m.corridor, y: m.lair.h }, p, r)) return true;
     for (const room of this.rooms) {
       if (room.owner) continue;           // зайнята — двері зачинені
-      if (inRect(room.passage, p, r) || inRect(room.rect, p, r)) return true;
+      if (inRect(room.passage, p, r) || inRect(room.entry, p, r)) return true;
     }
     return false;
   }
@@ -336,7 +382,7 @@ export class Game {
     }
     // забіг усередину вільної кімнати?
     for (const room of this.rooms) {
-      if (!room.owner && inRect(room.rect, p, p.r)) {
+      if (!room.owner && inRect(room.entry, p)) {
         this.occupy(room, p);
         break;
       }
@@ -355,13 +401,13 @@ export class Game {
       room.passive = { ...this.runner.passive };
       room.coins = c.START_COINS + (room.passive.start_coins ?? 0);
       this.playerRoom = room;
-      this.event(`🚪 Ти в кімнаті «${room.name}». Тицяй на клітинки, щоб будувати!`);
+      this.event("🚪 Ти сховався! Тицяй на клітинки, ліжко чи двері");
     } else {
       room.coins = c.START_COINS;
       // якщо гравець стояв у прорізі цих дверей — виштовхуємо в коридор
       const p = this.player;
       if (!p.room && inRect(room.passage, p)) { p.x = room.doorFront.x; p.y = room.doorFront.y; }
-      this.event(`${who.name} зайняв(ла) «${room.name}»`);
+      this.event(`${who.name} сховався(лась)`);
     }
     room.doorHp = this.doorMax(room);
   }
@@ -370,7 +416,7 @@ export class Game {
     const m = this.map;
     const path = [];
     if (bot.y > m.hall.y - 10) path.push({ x: m.cx, y: m.hall.y - 20 });   // з холу в коридор
-    path.push({ x: m.cx, y: room.door.y }, room.doorInside, room.center);
+    path.push({ x: m.cx, y: room.door.y }, room.doorInside);
     bot.target = room;
     bot.path = path;
   }
@@ -465,6 +511,7 @@ export class Game {
       if (!r.alive) continue;
       r.coins += this.income(r) * dt;
       r.energy += this.energyIncome(r) * dt;
+      if (r.domeUntil > this.time) r.hitFlash = 0;
       const regen = this.doorRegen(r);
       if (regen) r.doorHp = Math.min(this.doorMax(r), r.doorHp + this.doorMax(r) * regen * dt);
       if (r.hitFlash > 0) r.hitFlash -= dt;
@@ -498,7 +545,7 @@ export class Game {
     g.state = "moving";
     g.path = [{ x: this.map.cx, y: g.y }, { x: this.map.cx, y: room.doorFront.y }, room.doorFront];
     g.retargetTimer = this.cfg.GHOST_RETARGET_SECONDS * (g.kind.retarget_mult ?? 1);
-    this.event(room === this.playerRoom ? "👣 Привид летить ДО ТЕБЕ!" : `👣 Привид летить до «${room.name}»`);
+    this.event(room === this.playerRoom ? "👣 Привид летить ДО ТЕБЕ!" : `👣 Привид летить до дверей: ${room.owner.name}`);
   }
 
   turretsShoot(dt) {
@@ -552,23 +599,37 @@ export class Game {
       if (this.moveAlong(g, this.ghostSpeed(), dt)) {
         g.state = "attacking";
         g.screamTimer = g.kind.scream_every ?? 0;
-        this.event(room === this.playerRoom ? "💥 Привид ламає ТВОЇ двері!" : `💥 Привид ламає двері «${room.name}»`);
+        this.event(room === this.playerRoom ? "💥 Привид ламає ТВОЇ двері!" : `💥 Привид ламає двері: ${room.owner.name}`);
       }
       return;
     }
 
     // ---- attacking ----
+    const B = c.BUILDINGS;
+    if (this.has(room, "cross") && this.time >= room.crossReadyAt) {     // хрест оглушає
+      room.crossReadyAt = this.time + B.cross.every;
+      g.stunUntil = this.time + B.cross.stun;
+      this.event(`✝️ Хрест оглушив привида на ${B.cross.stun} с!`);
+    }
+    if (this.has(room, "dome") && this.time >= room.domeReadyAt) {       // купол
+      room.domeReadyAt = this.time + B.dome.every;
+      room.domeUntil = this.time + B.dome.duration;
+      if (room === this.playerRoom) this.event(`🔮 Купол! Двері ${B.dome.duration} с невразливі`);
+    }
+    if (this.time < g.stunUntil) return;                                  // оглушений — не б'є
     if (g.kind.ability === "scream") {
       g.screamTimer -= dt;
       if (g.screamTimer <= 0) {
         g.screamTimer = g.kind.scream_every;
         room.silencedUntil = this.time + g.kind.scream_silence;
-        this.event(`😱 Крик! Турелі «${room.name}» мовчать ${g.kind.scream_silence} с`);
+        this.event(`😱 Крик! Турелі ${room === this.playerRoom ? "твої" : room.owner.name} мовчать ${g.kind.scream_silence} с`);
       }
     }
-    const dmg = this.ghostDamage() * (1 - this.armor(room)) * dt;
+    const dmg = this.time < room.domeUntil ? 0 : this.ghostDamage() * (1 - this.armor(room)) * dt;
     room.doorHp -= dmg;
-    room.hitFlash = 0.15;
+    if (dmg) room.hitFlash = 0.15;
+    if (this.has(room, "mirror")) g.hp -= dmg * B.mirror.reflect;       // дзеркало повертає шкоду
+    if (this.checkGhostDead()) return;
     if (g.kind.ability === "vampire") g.hp = Math.min(this.ghostMaxHp(), g.hp + dmg * g.kind.lifesteal);
 
     if (room.doorHp <= 0) { this.doorBroken(room); return; }
@@ -626,7 +687,7 @@ export class Game {
       this.event("☠️ Двері впали… Привид дістав тебе.");
       this.finish();
     } else {
-      this.event(`☠️ ${room.owner.name} («${room.name}») не вижив(ла)…`);
+      this.event(`☠️ ${room.owner.name} не вижив(ла)…`);
       this.chooseTarget();
     }
   }
@@ -639,19 +700,19 @@ export class Game {
     }
     // енергія — окремий гаманець: купуємо по своєму списку, щойно вистачає
     bot.estep ??= 0;
-    const ewant = c.BOT_ENERGY_ORDER[bot.estep % c.BOT_ENERGY_ORDER.length];
-    if (this.countCells(room, "solar")) {
-      const plan = this.botPlan(room, ewant);
+    if (this.has(room, "solar")) {
+      const plan = this.botPlan(room, c.BOT_ENERGY_ORDER[bot.estep % c.BOT_ENERGY_ORDER.length]);
       if (!plan) bot.estep++;
-      else if (room.energy >= plan.price) { this.act(room, plan.action, plan.arg); bot.estep++; }
+      else if (this.canAfford(room, plan.cost)) { this.act(room, plan.action, plan.arg); bot.estep++; }
     }
     const want = bot.order[bot.step % bot.order.length];
     let plan;
-    if (want === "bed") plan = { action: "bed", price: this.priceBed(room) };
-    else if (want === "door") plan = { action: "door", price: this.priceDoor(room) };
+    if (want === "bed") plan = { action: "bed", cost: this.costBed(room) };
+    else if (want === "door") plan = { action: "door", cost: this.costDoor(room) };
     else plan = this.botPlan(room, want);
-    if (!plan || plan.price == null) { bot.step++; return; }
-    if (room.coins >= plan.price) { this.act(room, plan.action, plan.arg); bot.step++; }
+    if (!plan || !plan.cost) { bot.step++; return; }
+    if (plan.cost.energy > 0 && !this.has(room, "solar")) { bot.step++; return; }   // енергії не буде
+    if (this.canAfford(room, plan.cost)) { this.act(room, plan.action, plan.arg); bot.step++; }
   }
 
   /** Будувати нову будівлю (на вільній клітинці біля дверей) чи прокачати найслабшу таку ж. */
@@ -660,13 +721,13 @@ export class Game {
     const free = this.freeCells(room);
     const count = this.countCells(room, type);
     const cap = B.max ?? (type === "solar" ? 2 : 3);
-    if (free.length && count < cap) return { action: "build", arg: { cell: free[0], type }, price: this.priceBuild(room, type) };
+    if (free.length && count < cap) return { action: "build", arg: { cell: free[0], type }, cost: this.costBuild(room, type) };
     let best = -1;
     room.cells.forEach((cell, i) => {
-      if (cell && cell.type === type && this.priceUpgrade(room, i) != null &&
+      if (cell && cell.type === type && this.costUpgrade(room, i) &&
           (best < 0 || cell.lvl < room.cells[best].lvl)) best = i;
     });
-    return best < 0 ? null : { action: "upgrade", arg: best, price: this.priceUpgrade(room, best) };
+    return best < 0 ? null : { action: "upgrade", arg: best, cost: this.costUpgrade(room, best) };
   }
 
   // ================= кінець =================
