@@ -19,6 +19,15 @@ export const inRect = (r, p, pad = 0) =>
   p.x - pad >= r.x && p.x + pad <= r.x + r.w && p.y - pad >= r.y && p.y + pad <= r.y + r.h;
 
 /** Склеює бонуси: *_mult множаться, решта додається. (персонаж + древо технологій) */
+/** Значення рівня i з таблиці; далі таблиці — продовжує з тим самим множником (рівні без межі). */
+export function lvAt(arr, i) {
+  if (i < arr.length) return arr[i];
+  const n = arr.length;
+  if (n < 2) return arr[n - 1];
+  const v = arr[n - 1] * (arr[n - 1] / arr[n - 2]) ** (i - n + 1);
+  return Number.isInteger(arr[n - 1]) ? Math.round(v) : v;
+}
+
 export function mergePerks(...list) {
   const out = {};
   for (const p of list) {
@@ -185,12 +194,12 @@ export class Game {
   sumCells(room, type, key) {
     const B = this.cfg.BUILDINGS[type];
     let s = 0;
-    for (const cell of room.cells) if (cell && cell.type === type) s += B[key][cell.lvl - 1];
+    for (const cell of room.cells) if (cell && cell.type === type) s += lvAt(B[key], cell.lvl - 1);
     return s;
   }
   countCells(room, type) { return room.cells.filter(c => c && c.type === type).length; }
   has(room, type) { return this.countCells(room, type) > 0; }
-  bedIncome(room) { return this.cfg.BED_INCOME[room.bed - 1] * (room.passive.income_mult ?? 1); }
+  bedIncome(room) { return lvAt(this.cfg.BED_INCOME, room.bed - 1) * (room.passive.income_mult ?? 1); }
   oreIncome(room) {
     let s = 0;
     for (const cell of room.cells) if (cell && this.cfg.BUILDINGS[cell.type].coins) s += this.cfg.BUILDINGS[cell.type].coins[0];
@@ -199,9 +208,9 @@ export class Game {
   income(room) { return this.bedIncome(room) + this.oreIncome(room); }   // монет/с (ліжко + руди)
   doorMax(room) {
     const shield = this.has(room, "shield") ? 1 + this.cfg.BUILDINGS.shield.door_mult : 1;
-    return Math.round(this.cfg.DOOR_HP[room.doorLvl - 1] * (room.passive.door_hp_mult ?? 1) * shield);
+    return Math.round(lvAt(this.cfg.DOOR_HP, room.doorLvl - 1) * (room.passive.door_hp_mult ?? 1) * shield);
   }
-  doorRegen(room) { return this.sumCells(room, "table", "regen"); }
+  doorRegen(room) { return Math.min(this.cfg.TABLE_REGEN_MAX, this.sumCells(room, "table", "regen")); }
   armor(room) { return Math.min(this.cfg.FREEZE_MAX_REDUCE, this.sumCells(room, "freezer", "reduce")); }
   energyIncome(room) { return this.sumCells(room, "solar", "energy") * (room.passive.solar_mult ?? 1); }
   turretDps(room) {
@@ -234,12 +243,10 @@ export class Game {
     return lvl >= c.ENERGY_LEVEL_FROM ? c.ENERGY_LEVEL_START * 2 ** (lvl - c.ENERGY_LEVEL_FROM) : 0;
   }
   costBed(r) {
-    const p = this.cfg.BED_UPGRADE_COST[r.bed - 1];
-    return p == null ? null : { coins: p, energy: this.levelEnergy(r.bed + 1) };
+    return { coins: lvAt(this.cfg.BED_UPGRADE_COST, r.bed - 1), energy: this.levelEnergy(r.bed + 1) };
   }
   costDoor(r) {
-    const p = this.cfg.DOOR_UPGRADE_COST[r.doorLvl - 1];
-    return p == null ? null : { coins: p, energy: this.levelEnergy(r.doorLvl + 1) };
+    return { coins: lvAt(this.cfg.DOOR_UPGRADE_COST, r.doorLvl - 1), energy: this.levelEnergy(r.doorLvl + 1) };
   }
   costBuild(r, type) {
     const B = this.cfg.BUILDINGS[type];
@@ -250,8 +257,8 @@ export class Game {
     const cell = r.cells[i];
     if (!cell) return null;
     const B = this.cfg.BUILDINGS[cell.type];
-    const p = B.cost[cell.lvl];
-    if (p == null) return null;
+    if (B.cost.length < 2) return null;            // будівля без рівнів (руда, хрест…)
+    const p = lvAt(B.cost, cell.lvl);              // рівні без межі: кожен ×2
     const cost = B.currency === "energy" ? { coins: 0, energy: p } : { coins: p, energy: 0 };
     if (cell.type === "turret") cost.energy += this.levelEnergy(cell.lvl + 1);
     return cost;
@@ -560,7 +567,7 @@ export class Game {
     const g = this.ghost;
     const alive = this.rooms.filter(r => r.alive);
     if (!alive.length) { g.state = "idle"; g.target = null; return; }
-    const w = alive.map(r => 1 / (this.threat(r) + 30) ** 2);
+    const w = alive.map(r => (r === this.playerRoom ? this.cfg.GHOST_PLAYER_BIAS : 1) / (this.threat(r) + 30) ** 2);
     let x = this.rand() * w.reduce((a, b) => a + b, 0);
     let room = alive[alive.length - 1];
     for (let i = 0; i < alive.length; i++) { x -= w[i]; if (x <= 0) { room = alive[i]; break; } }

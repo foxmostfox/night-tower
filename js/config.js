@@ -164,6 +164,7 @@ export const CONFIG = {
                cost: [2048], every: 45, duration: 6 },
   },
   FREEZE_MAX_REDUCE: 0.6,   // разом морозильники зменшують шкоду не більше ніж на 60%
+  TABLE_REGEN_MAX: 0.05,            // ремонтні столи разом лагодять не більше 5% HP/с
   TURRET_RANGE: 80,         // стріляють, лише коли привид ламає СВОЇ двері
 
   // ---------- Привид ----------
@@ -176,6 +177,7 @@ export const CONFIG = {
   GHOST_RETREAT_AT: 0.3,    // тікає в лігво, коли HP < 30%
   GHOST_HEAL_PER_SEC: 0.07,
   GHOST_RETARGET_SECONDS: 15,
+  GHOST_PLAYER_BIAS: 2.5,          // привид у 2,5 раза охочіше летить саме до тебе
   GHOST_RETARGET_CHANCE: 0.4,
   GHOST_RESPAWN_SECONDS: 20,  // «Нескінченний»: воскресає через 20 с…
   GHOST_RESPAWN_LEVELS: 2,    // …на 2 рівні сильнішим
@@ -184,13 +186,13 @@ export const CONFIG = {
   // seconds — тривалість; ghost_hp / ghost_dmg — у скільки разів привид сильніший за звичайного;
   // reward — кристали 💎 за ПЕРШЕ проходження (повторне — вдвічі менше, з округленням угору)
   NIGHTS: [
-    { seconds: 360, ghost_hp: 0.7,  ghost_dmg: 0.7,  reward: 5 },
-    { seconds: 420, ghost_hp: 0.85, ghost_dmg: 0.85, reward: 8 },
-    { seconds: 480, ghost_hp: 1.05, ghost_dmg: 1.05, reward: 12 },
-    { seconds: 540, ghost_hp: 1.35, ghost_dmg: 1.25, reward: 18 },
-    { seconds: 600, ghost_hp: 1.7,  ghost_dmg: 1.5,  reward: 25 },
-    { seconds: 600, ghost_hp: 2.2,  ghost_dmg: 1.8,  reward: 35 },
-    { seconds: 600, ghost_hp: 2.9,  ghost_dmg: 2.2,  reward: 50 },
+    { seconds: 360, ghost_hp: 0.5, ghost_dmg: 0.5,  reward: 5 },
+    { seconds: 420, ghost_hp: 0.55, ghost_dmg: 0.55, reward: 8 },
+    { seconds: 480, ghost_hp: 0.72, ghost_dmg: 0.72, reward: 12 },
+    { seconds: 540, ghost_hp: 1.0, ghost_dmg: 0.95, reward: 18 },
+    { seconds: 600, ghost_hp: 1.3, ghost_dmg: 1.2,  reward: 25 },
+    { seconds: 600, ghost_hp: 1.7, ghost_dmg: 1.45,  reward: 35 },
+    { seconds: 600, ghost_hp: 2.3, ghost_dmg: 1.8,  reward: 50 },
   ],
   REPEAT_REWARD_DIV: 2,        // повторне проходження — у 2 рази менше кристалів
   ENDLESS_UNLOCK_AFTER: 3,     // «Нескінченний» відкривається після 3-ї ночі

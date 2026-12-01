@@ -1,6 +1,6 @@
 // Екран гри: завантаження текстур, малювання на canvas, джойстик, клітинки бази, меню, Telegram.
 import { CONFIG as C } from "./config.js";
-import { Game, inRect } from "./engine.js";
+import { Game, inRect, lvAt } from "./engine.js";
 import { ASSET_NAMES } from "./assets.js";
 import * as M from "./meta.js";
 
@@ -217,12 +217,12 @@ let curTab = "defense";
 let sellArmed = { cell: -1, t: 0 };   // перше натискання «Продати» лише питає «точно?»
 function statText(type, lvl) {
   const B = C.BUILDINGS[type];
-  if (type === "turret") return `Шкода ${B.damage[lvl - 1]}/с`;
-  if (type === "solar") return `+${B.energy[lvl - 1]} ⚡/с`;
-  if (type === "table") return `Лагодить ${(B.regen[lvl - 1] * 100).toFixed(1)}% HP/с`;
-  if (type === "atm") return `+${B.per_level[lvl - 1]} 🪙/с за рівень турелі`;
-  if (type === "freezer") return `−${Math.round(B.reduce[lvl - 1] * 100)}% шкоди`;
-  if (B.coins) return `+${B.coins[lvl - 1]} 🪙/с`;
+  if (type === "turret") return `Шкода ${lvAt(B.damage, lvl - 1)}/с`;
+  if (type === "solar") return `+${lvAt(B.energy, lvl - 1)} ⚡/с`;
+  if (type === "table") return `Лагодить ${(lvAt(B.regen, lvl - 1) * 100).toFixed(1)}% HP/с`;
+  if (type === "atm") return `+${lvAt(B.per_level, lvl - 1)} 🪙/с за рівень турелі`;
+  if (type === "freezer") return `−${Math.round(lvAt(B.reduce, lvl - 1) * 100)}% шкоди`;
+  if (B.coins) return `+${lvAt(B.coins, lvl - 1)} 🪙/с`;
   return "";
 }
 function fmtCost(k) {
@@ -278,10 +278,9 @@ function renderCell(force) {
     $("cellTitle").textContent = `🚪 Двері · рівень ${room.doorLvl}`;
     const mx = g.doorMax(room);
     const k = g.costDoor(room);
-    const nextHp = k ? Math.round(C.DOOR_HP[room.doorLvl] * mx / C.DOOR_HP[room.doorLvl - 1]) : null;
-    opt("door", k ? "Прокачати двері" : "Максимальний рівень",
-      `${Math.ceil(room.doorHp)} / ${mx} HP${k ? ` → ${nextHp} і повний ремонт` : ""}`,
-      k || "MAX", () => g.upgradeDoor(), "", "Прокачати");
+    const nextHp = Math.round(lvAt(C.DOOR_HP, room.doorLvl) * mx / lvAt(C.DOOR_HP, room.doorLvl - 1));
+    opt("door", "Прокачати двері", `${Math.ceil(room.doorHp)} / ${mx} HP → ${nextHp} і повний ремонт`,
+      k, () => g.upgradeDoor(), "", "Прокачати");
     const full = room.doorHp >= mx;
     opt("table", "Підлатати", `+${Math.round(C.REPAIR_FRACTION * 100)}% HP` + (cdLeft ? ` · ⏳ ${cdLeft} с` : ""),
       full ? "цілі" : cdLeft ? `⏳ ${cdLeft} с` : { coins: g.priceRepair(room), energy: 0 }, () => g.repairDoor(), "", "Лагодити");
@@ -293,9 +292,9 @@ function renderCell(force) {
     $("cellTitle").textContent = `🛏️ Ліжко · рівень ${room.bed}`;
     const k = g.costBed(room);
     const mult = room.passive.income_mult ?? 1;
-    const next = k ? ` → ${+(C.BED_INCOME[room.bed] * mult).toFixed(1)}` : "";
-    opt(`bed_${Math.min(4, Math.ceil(room.bed / 2))}`, k ? "Прокачати ліжко" : "Максимальний рівень",
-      `Дохід ${+g.bedIncome(room).toFixed(1)} 🪙/с${next}`, k || "MAX", () => g.upgradeBed(), "", "Прокачати");
+    const next = ` → ${+(lvAt(C.BED_INCOME, room.bed) * mult).toFixed(1)}`;
+    opt(`bed_${Math.min(4, Math.ceil(room.bed / 2))}`, "Прокачати ліжко",
+      `Дохід ${+g.bedIncome(room).toFixed(1)} 🪙/с${next}`, k, () => g.upgradeBed(), "", "Прокачати");
     return;
   }
   if (!cell) {
@@ -373,8 +372,24 @@ function toast(text) {
 
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
+let playersKey = "";
+function refreshPlayers() {
+  const g = game;
+  const list = g.rooms.filter(r => r.owner);
+  // до кінця бігу показуємо всіх бігунів
+  const who = g.phase === "spawn" ? [g.player, ...g.bots].map(o => ({ o, alive: !o.dead })) : list.map(r => ({ o: r.owner, alive: r.alive }));
+  const key = who.map(w => w.o.sprite + w.alive).join("|");
+  if (key === playersKey) return;
+  playersKey = key;
+  $("players").innerHTML = who.map(w =>
+    `<span class="pl${w.alive ? "" : " dead"}${w.o === g.player ? " me" : ""}"><img class="px" src="${src(w.o.sprite)}" alt="">` +
+    `${w.alive ? "" : "<i>✖</i>"}</span>`).join("") +
+    `<span class="cnt">живих: ${who.filter(w => w.alive).length}</span>`;
+}
+
 function refreshHud() {
   const g = game, gh = g.ghost, room = g.playerRoom;
+  refreshPlayers();
   if (g.phase === "spawn") {
     $("timer").textContent = `🏃 Сховайся: ${Math.ceil(g.spawnLeft)} с`;
     $("ghostInfo").textContent = `Цієї ночі: ${gh.kind.emoji} ${gh.kind.name}`;
@@ -536,7 +551,7 @@ function draw(t) {
 
   // камера: на спавні — за гравцем; у кімнаті — твоя кімната крупно (за привидом НЕ стежить).
   // Пальцем можна посунути карту, кнопка 🏠 повертає до кімнати.
-  const top = 62, bottom = 56;
+  const top = 92, bottom = 56;
   const availH = H - top - bottom;
   const R = g.playerRoom;
   let want, tx, ty;
@@ -663,6 +678,17 @@ function draw(t) {
   }
 }
 
+/** Зелена пульсуюча рамка + стрілочка: «це можна прокачати — грошей вистачає». */
+function canUp(x, y, w, h, t) {
+  const a = 0.55 + 0.45 * Math.sin(t / 220);
+  ctx.save();
+  ctx.shadowColor = "#5fd38d"; ctx.shadowBlur = 8;
+  ctx.strokeStyle = `rgba(95,211,141,${a})`; ctx.lineWidth = 2.5;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+  label("▲", x + w - 7, y + 8 - 2 * Math.sin(t / 220), 11, `rgba(120,240,160,${a})`);
+}
+
 function drawRoom(r, t) {
   const g = game;
   const R = r.rect;
@@ -705,6 +731,8 @@ function drawRoom(r, t) {
         else sprite("grave", c.cx, c.cy, 32);
         if (mine && i === selCell) { ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.5; ctx.strokeRect(c.x + 3, c.y + 3, c.w - 6, c.h - 6); }
       }
+      if (mine && r.alive && (i === r.bedCell ? g.canAfford(r, g.costBed(r)) : cell && g.canAfford(r, g.costUpgrade(r, i))))
+        canUp(c.x + 2, c.y + 2, c.w - 4, c.h - 4, t);
       if (!cell) return;
       const size = Math.min(c.w, c.h) - 10;
       if (cell.type === "turret") {
@@ -716,7 +744,9 @@ function drawRoom(r, t) {
         sprite(spriteFor(cell), c.cx, c.cy, size);
       }
       // рівень — кружечки знизу
-      if (C.BUILDINGS[cell.type].cost.length > 1) {
+      if (C.BUILDINGS[cell.type].cost.length > 1 && cell.lvl > 8) {
+        label(`${cell.lvl}`, c.x + 10, c.y + c.h - 7, 10, "#7fd8ff");
+      } else if (C.BUILDINGS[cell.type].cost.length > 1) {
         for (let k = 0; k < cell.lvl; k++) {
           ctx.fillStyle = k >= 5 ? "#7fd8ff" : "#ffd166";     // з 6 рівня — блакитні (за енергію)
           ctx.fillRect(c.x + 4 + k * 4, c.y + c.h - 7, 3, 3);
@@ -749,6 +779,7 @@ function drawRoom(r, t) {
       ctx.strokeStyle = "rgba(230,210,255,0.9)"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(d.x, d.y, 26, dw / 2 + 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
+    if (mine && r.alive && g.canAfford(r, g.costDoor(r))) canUp(d.x - 12, d.y - dw / 2 - 4, 24, dw + 8, t);
     if (mine && selCell === DOOR) { ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.5; ctx.strokeRect(d.x - 12, d.y - dw / 2 - 4, 24, dw + 8); }
     // тріщини, коли двері слабкі
     if (f < 0.5) {
