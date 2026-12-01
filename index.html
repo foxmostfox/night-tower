@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Нічна вежа</title>
+  <!-- офіційний скрипт Telegram Mini Apps (у звичайному браузері просто нічого не робить) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- верхня панель -->
+  <div id="hud" class="hidden">
+    <div class="row"><span id="timer"></span><span id="coins"></span></div>
+    <div class="row small"><span id="ghostInfo"></span><span id="income"></span></div>
+  </div>
+  <div id="toasts"></div>
+
+  <!-- нижня панель -->
+  <div id="panel" class="hidden">
+    <div id="hint"></div>
+    <div id="actions" class="hidden">
+      <button data-act="bed">🛏️ Ліжко<small></small></button>
+      <button data-act="door">🚪 Двері<small></small></button>
+      <button data-act="repair">🔨 Ремонт<small></small></button>
+      <button data-act="turret">🗼 Турель<small></small></button>
+      <button data-act="items" class="wide">🎒 Предмети</button>
+    </div>
+  </div>
+
+  <!-- предмети -->
+  <div id="items" class="sheet hidden">
+    <div class="sheet-head"><b>🎒 Предмети</b><button id="itemsClose">✕</button></div>
+    <div id="itemList"></div>
+  </div>
+
+  <!-- меню -->
+  <div id="menu" class="screen">
+    <h1>🏰 Нічна вежа</h1>
+    <p class="sub">Сховайся в кімнаті й протримайся до світанку</p>
+    <div class="label">Режим</div>
+    <div id="modes" class="seg">
+      <button data-mode="survival" class="on">🌅 Виживання</button>
+      <button data-mode="endless">♾️ Нескінченний</button>
+    </div>
+    <div class="label">Втікач <span id="crystalsHave"></span></div>
+    <div id="runners"></div>
+    <button id="playBtn" class="big">▶️ Грати</button>
+    <p class="tiny">👻 Привида обирає ніч — щоразу випадковий</p>
+  </div>
+
+  <!-- кінець гри -->
+  <div id="end" class="screen hidden">
+    <h1 id="endTitle"></h1>
+    <div id="endStats"></div>
+    <button id="sendBtn" class="big hidden">💎 Забрати кристали</button>
+    <button id="againBtn" class="big">🔁 Ще раз</button>
+    <button id="menuBtn">🏠 Меню</button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
