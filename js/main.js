@@ -53,12 +53,18 @@ function loadSave() {
     try {
       cloud.getItem(SAVE_KEY, (err, v) => {
         if (err || !v) return finish(readLocal());
-        try { finish(M.normalize(JSON.parse(v))); } catch { finish(readLocal()); }
+        // без інтернету гра пише лише в пам'ять телефона — тож беремо новіше з двох
+        let fromCloud;
+        try { fromCloud = M.normalize(JSON.parse(v)); } catch { return finish(readLocal()); }
+        const local = readLocal(), best = M.newer(fromCloud, local);
+        finish(best);
+        if (best === local && local.rev > fromCloud.rev) try { cloud.setItem(SAVE_KEY, JSON.stringify(local), () => {}); } catch {}
       });
     } catch { finish(readLocal()); }
   });
 }
 function storeSave() {
+  save.rev = (save.rev || 0) + 1;
   const txt = JSON.stringify(save);
   try { localStorage.setItem(SAVE_KEY, txt); } catch {}
   try { cloud?.setItem(SAVE_KEY, txt, () => {}); } catch {}
@@ -836,3 +842,11 @@ Promise.all([loadAssets(), loadSave().then(v => { save = v; })]).then(() => {
   openMenu();
   requestAnimationFrame(frame);
 });
+
+// ================= гра без інтернету =================
+// «Запам'ятовувач» (sw.js) зберігає файли гри на телефоні — наступного разу вона відкриється й без інтернету.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const showOffline = () => $("offline").classList.toggle("hidden", navigator.onLine);
+addEventListener("online", showOffline);
+addEventListener("offline", showOffline);
+showOffline();

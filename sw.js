@@ -1,0 +1,59 @@
+// «Запам'ятовувач» гри (service worker): коли інтернет є — зберігає всі файли гри на телефоні,
+// коли інтернету нема — віддає їх із пам'яті. Тож гра відкривається й без інтернету.
+// Нову версію гри він теж підхоплює: спершу пробує інтернет, а з пам'яті бере лише якщо інтернету нема.
+const CACHE = "night-tower-v1";
+const CORE = ["./", "index.html", "style.css", "manifest.json", "icon-192.png", "icon-512.png",
+  "js/main.js", "js/engine.js", "js/config.js", "js/meta.js", "js/assets.js"];
+const TG_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
+const WAIT_MS = 4000;      // слабкий інтернет: довше 4 с не чекаємо — беремо з пам'яті
+
+self.addEventListener("install", e => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(CORE.map(u => new Request(u, { cache: "reload" })));
+    // усі текстури — список береться з js/assets.js
+    const txt = await (await fetch("js/assets.js", { cache: "reload" })).text();
+    const names = JSON.parse(txt.match(/\[[^\]]*\]/)[0]);
+    await cache.addAll(names.map(n => new Request(`assets/${n}.png`, { cache: "reload" })));
+    try { await cache.put(TG_SCRIPT, await fetch(TG_SCRIPT, { mode: "no-cors" })); } catch {}
+    self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", e => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  const ours = url.origin === self.location.origin || req.url.startsWith(TG_SCRIPT);
+  if (!ours) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const fromNet = fetch(req).then(res => {
+      if (res && (res.ok || res.type === "opaque")) {
+        const key = req.mode === "navigate" ? "index.html" : url.origin === self.location.origin ? url.pathname : req.url;
+        cache.put(new Request(new URL(key, self.location.href)), res.clone());
+      }
+      return res;
+    });
+    fromNet.catch(() => {});   // без інтернету — не страшно
+    const fromCache = () => req.mode === "navigate"
+      ? cache.match("index.html")
+      : cache.match(req, { ignoreSearch: true });
+    try {
+      const res = await Promise.race([fromNet, new Promise((_, no) => setTimeout(() => no("slow"), WAIT_MS))]);
+      if (res && (res.ok || res.type === "opaque")) return res;
+      return (await fromCache()) || res;
+    } catch {
+      const hit = await fromCache();
+      if (hit) return hit;
+      return fromNet;        // у пам'яті нема — чекаємо інтернет далі
+    }
+  })());
+});

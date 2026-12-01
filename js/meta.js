@@ -5,7 +5,7 @@ import { CONFIG as C } from "./config.js";
 import { mergePerks } from "./engine.js";
 
 export function newSave() {
-  return { v: 1, crystals: 0, owned: ["myshko"], runner: "myshko", tree: { small: 0, big: 0 }, cleared: [], bestEndless: 0 };
+  return { v: 1, rev: 0, crystals: 0, owned: ["myshko"], runner: "myshko", tree: { small: 0, big: 0 }, cleared: [], bestEndless: 0 };
 }
 
 /** Перевіряє й «лікує» збережені дані (раптом там щось зламане чи старе). */
@@ -22,7 +22,13 @@ export function normalize(raw) {
   }
   if (Array.isArray(raw.cleared)) s.cleared = [...new Set(raw.cleared.map(Number).filter(n => n >= 1 && n <= C.NIGHTS.length))].sort((a, b) => a - b);
   s.bestEndless = Math.max(0, Math.floor(Number(raw.bestEndless) || 0));
+  s.rev = Math.max(0, Math.floor(Number(raw.rev) || 0));
   return s;
+}
+
+/** З двох збережень (хмара й телефон) бере новіше — те, що змінювалось більше разів. */
+export function newer(a, b) {
+  return (b.rev ?? 0) > (a.rev ?? 0) ? b : a;
 }
 
 // ---------- ночі ----------

@@ -7,6 +7,13 @@
   <!-- офіційний скрипт Telegram Mini Apps (у звичайному браузері просто нічого не робить) -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="style.css">
+  <!-- щоб гру можна було додати на екран «Додому» і грати без інтернету -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0d0b1a">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -52,6 +59,7 @@
       <button id="toTree">🌳 Древо</button>
     </div>
     <p class="tiny">👻 Привида обирає ніч — щоразу випадковий. Кристали зберігаються в Telegram.</p>
+    <p id="offline" class="tiny hidden">📴 Немає інтернету — граєш офлайн. Прогрес збережеться на телефоні.</p>
   </div>
 
   <!-- вибір ночі -->
