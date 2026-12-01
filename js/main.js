@@ -87,6 +87,7 @@ let resultShown = false;
 
 function startGame() {
   game = new Game({ mode, runner, seed: (Math.random() * 2 ** 31) | 0 });
+  window.nightTower = game;          // для перевірки з консолі
   resultShown = false;
   $("toasts").innerHTML = "";
   show("game");
@@ -94,22 +95,11 @@ function startGame() {
   scale = 1;
 }
 
-// ---- кнопки ліжко/двері/ремонт ----
-document.querySelectorAll("#actions button").forEach(b => {
-  b.addEventListener("click", () => {
-    if (!game) return;
-    const res = { bed: () => game.upgradeBed(), door: () => game.upgradeDoor(),
-                  repair: () => game.repairDoor() }[b.dataset.act]();
-    haptic(res.ok ? "light" : "soft");
-    if (!res.ok) toast(res.msg);
-    refreshPanel(true);
-  });
-});
-
 // ================= клітинки бази =================
 let selCell = -1;
 $("cellClose").onclick = () => closeCell();
 function closeCell() { selCell = -1; $("cellSheet").classList.add("hidden"); }
+$("cellSheet").addEventListener("click", e => { if (e.target.id === "cellSheet") closeCell(); });  // тап повз меню
 
 function openCell(i) {
   selCell = i;
@@ -118,65 +108,90 @@ function openCell(i) {
   renderCell(true);
 }
 
-const BUILD_SPRITE = { turret: "turret_1", brick: "block_brick", moss: "block_moss", armor: "block_armor" };
+// selCell: номер клітинки, або DOOR — меню дверей
+const DOOR = -2;
+const BUILD_SPRITE = { turret: "turret_1", solar: "solar", table: "table", atm: "atm", freezer: "freezer" };
+const CUR = { coins: "🪙", energy: "⚡" };
 function statText(type, lvl) {
   const B = C.BUILDINGS[type];
-  if (type === "turret") return `Шкода: ${B.damage[lvl - 1]}/с`;
-  if (type === "brick") return `+${B.door_hp[lvl - 1]} HP дверям`;
-  if (type === "moss") return `Лагодить ${(B.regen[lvl - 1] * 100).toFixed(1)}% HP/с`;
-  if (type === "armor") return `−${Math.round(B.reduce[lvl - 1] * 100)}% шкоди`;
+  if (type === "turret") return `Шкода ${B.damage[lvl - 1]}/с`;
+  if (type === "solar") return `+${B.energy[lvl - 1]} ⚡/с`;
+  if (type === "table") return `Лагодить ${(B.regen[lvl - 1] * 100).toFixed(1)}% HP/с`;
+  if (type === "atm") return `+${B.per_level[lvl - 1]} 🪙/с за рівень турелі`;
+  if (type === "freezer") return `−${Math.round(B.reduce[lvl - 1] * 100)}% шкоди`;
   return "";
 }
 
 let cellKey = "";
 function renderCell(force) {
   const g = game, room = g?.playerRoom;
-  if (selCell < 0 || !room || !room.alive || g.phase === "over") { closeCell(); return; }
-  const coins = Math.floor(room.coins);
-  const cell = room.cells[selCell];
+  if (selCell === -1 || !room || !room.alive || g.phase === "over") { closeCell(); return; }
+  const coins = Math.floor(room.coins), energy = Math.floor(room.energy);
+  const cell = selCell >= 0 ? room.cells[selCell] : null;
+  const cdLeft = Math.max(0, Math.ceil(room.repairReadyAt - g.time));
   // перемальовуємо лише коли щось змінилось (інакше кнопки «блимають» під пальцем)
-  const key = JSON.stringify([selCell, cell, coins >= 0 ? Math.min(coins, 99999) : 0, room.bed]);
+  const key = JSON.stringify([selCell, cell, coins, energy, room.bed, room.doorLvl, Math.round(room.doorHp), cdLeft]);
   if (!force && key === cellKey) return;
   cellKey = key;
   const body = $("cellBody");
   body.innerHTML = "";
-  const opt = (img, title, desc, price, onClick, cls = "") => {
+  const have = cur => (cur === "energy" ? room.energy : room.coins);
+  const opt = (img, title, desc, price, cur, onClick, cls = "") => {
     const b = document.createElement("button");
     b.className = "opt " + cls;
+    const priceText = typeof price === "number" ? `${price} ${CUR[cur]}` : price;
     b.innerHTML = `<img class="px" src="${src(img)}" alt=""><span class="txt"><b>${title}</b><br>${desc}</span>` +
-      `<span class="price">${price}</span>`;
-    b.onclick = () => { const r = onClick(); haptic(r.ok ? "medium" : "soft"); toast(r.msg); renderCell(true); refreshPanel(true); };
+      `<span class="price">${priceText}</span>`;
+    b.disabled = typeof price === "number" ? have(cur) < price : price !== "" && !cls.includes("sell");
+    b.onclick = () => { const r = onClick(); haptic(r.ok ? "medium" : "soft"); toast(r.msg); renderCell(true); };
     body.appendChild(b);
     return b;
   };
 
+  if (selCell === DOOR) {
+    $("cellTitle").textContent = `🚪 Двері · рівень ${room.doorLvl}`;
+    const mx = g.doorMax(room);
+    const p = g.priceDoor(room);
+    const nextHp = C.DOOR_HP[room.doorLvl] != null ? Math.round(C.DOOR_HP[room.doorLvl] * (room.passive.door_hp_mult ?? 1)) : null;
+    opt("door", p == null ? "Максимальний рівень" : "Прокачати двері",
+      `${Math.ceil(room.doorHp)} / ${mx} HP${nextHp ? ` → ${nextHp} і повний ремонт` : ""}`,
+      p == null ? "MAX" : p, "coins", () => g.upgradeDoor());
+    const rp = g.priceRepair(room);
+    const full = room.doorHp >= mx;
+    const rb = opt("table", "Підлатати", `+${Math.round(C.REPAIR_FRACTION * 100)}% HP` + (cdLeft ? ` · ⏳ ${cdLeft} с` : ""),
+      full ? "цілі" : rp, "coins", () => g.repairDoor());
+    if (cdLeft) rb.disabled = true;
+    const fr = g.armor(room);
+    if (fr > 0) body.insertAdjacentHTML("beforeend", `<p class="tiny">❄️ Двері заморожені: −${Math.round(fr * 100)}% шкоди</p>`);
+    return;
+  }
   if (selCell === room.bedCell) {
     $("cellTitle").textContent = `🛏️ Ліжко · рівень ${room.bed}`;
     const p = g.priceBed(room);
-    const next = C.BED_INCOME[room.bed] != null ? ` → ${(C.BED_INCOME[room.bed] * (room.passive.income_mult ?? 1)).toFixed(1)}` : "";
-    const b = opt(`bed_${Math.min(4, Math.ceil(room.bed / 2))}`, "Прокачати ліжко",
-      `Дохід ${g.income(room).toFixed(1)}/с${next}`, p == null ? "MAX" : `${p} 🪙`, () => g.upgradeBed());
-    b.disabled = p == null || room.coins < p;
+    const next = C.BED_INCOME[room.bed] != null ? ` → ${+(C.BED_INCOME[room.bed] * (room.passive.income_mult ?? 1)).toFixed(1)}` : "";
+    opt(`bed_${Math.min(4, Math.ceil(room.bed / 2))}`, p == null ? "Максимальний рівень" : "Прокачати ліжко",
+      `Дохід ${+g.income(room).toFixed(1)} 🪙/с${next}`, p == null ? "MAX" : p, "coins", () => g.upgradeBed());
     return;
   }
   if (!cell) {
-    $("cellTitle").textContent = "Порожня клітинка — що поставити?";
+    $("cellTitle").textContent = "Що поставити сюди?";
     for (const [type, B] of Object.entries(C.BUILDINGS)) {
-      const p = g.priceBuild(room, type);
-      const b = opt(BUILD_SPRITE[type], B.name, `${B.desc}. ${statText(type, 1)}`, `${p} 🪙`, () => g.build(selCell, type));
-      b.disabled = room.coins < p;
+      const n = g.countCells(room, type);
+      const full = B.max != null && n >= B.max;
+      const lim = B.max != null ? ` (${n}/${B.max})` : "";
+      opt(BUILD_SPRITE[type], B.name + lim, `${B.desc}. ${statText(type, 1)}`,
+        full ? "ліміт" : g.priceBuild(room, type), B.currency, () => g.build(selCell, type));
     }
     return;
   }
   const B = C.BUILDINGS[cell.type];
-  $("cellTitle").textContent = `${B.name} · рівень ${cell.lvl}`;
+  $("cellTitle").textContent = `${B.emoji} ${B.name} · рівень ${cell.lvl}`;
   const up = g.priceUpgrade(room, selCell);
-  const b = opt(spriteFor(cell), up == null ? "Максимальний рівень" : `Прокачати до ${cell.lvl + 1}`,
+  opt(spriteFor(cell), up == null ? "Максимальний рівень" : `Прокачати до ${cell.lvl + 1}`,
     up == null ? statText(cell.type, cell.lvl) : `${statText(cell.type, cell.lvl)} → ${statText(cell.type, cell.lvl + 1)}`,
-    up == null ? "MAX" : `${up} 🪙`, () => g.upgradeCell(selCell));
-  b.disabled = up == null || room.coins < up;
-  opt(spriteFor(cell), "Продати", "Звільнити клітинку", `+${Math.floor(cell.spent * C.SELL_REFUND)} 🪙`,
-    () => { const r = g.sell(selCell); return r; }, "sell");
+    up == null ? "MAX" : up, B.currency, () => g.upgradeCell(selCell));
+  opt(spriteFor(cell), "Продати", "Звільнити клітинку", `+${Math.floor(cell.spent * C.SELL_REFUND)} ${CUR[B.currency]}`,
+    "coins", () => g.sell(selCell), "sell");
 }
 
 function spriteFor(cell) {
@@ -192,22 +207,11 @@ function refreshPanel(force) {
   lastPanel = now;
   const g = game, room = g.playerRoom;
   const inRoom = !!room && room.alive && g.phase !== "over";
-  $("actions").classList.toggle("hidden", !inRoom);
   $("hint").className = inRoom ? "small" : "";
   $("hint").textContent = inRoom
-    ? "👆 Тицяй на клітинки своєї кімнати — став турелі й блоки"
+    ? "👆 Тицяй на ліжко, двері або клітинку — відкриється меню"
     : "Тягни пальцем по екрану (або WASD / стрілки), щоб бігти. Забіжи у кімнату з зеленими дверима!";
-  if (!inRoom) return;
-  const set = (act, price, extra) => {
-    const b = document.querySelector(`#actions button[data-act="${act}"]`);
-    b.querySelector("small").textContent = extra ?? (price == null ? "MAX" : `${price} 🪙`);
-    b.classList.toggle("poor", price == null || room.coins < price);
-  };
-  set("bed", g.priceBed(room));
-  set("door", g.priceDoor(room));
-  const cd = room.repairReadyAt - g.time;
-  set("repair", g.priceRepair(room), cd > 0 ? `⏳ ${Math.ceil(cd)} с` : undefined);
-  if (selCell >= 0) renderCell(false);
+  if (selCell !== -1) renderCell(false);
 }
 
 function toast(text) {
@@ -236,8 +240,9 @@ function refreshHud() {
                  dead: "розвіяний", idle: "блукає", hidden: "" }[gh.state];
     $("ghostInfo").textContent = `${gh.kind.emoji} ${gh.kind.name} ур.${gh.level} — ${st}`;
   }
-  $("coins").textContent = room ? `🪙 ${Math.floor(room.coins)}` : "";
-  $("income").textContent = room ? `+${g.income(room).toFixed(1)}/с` : "";
+  $("coins").innerHTML = room ? `🪙 ${Math.floor(room.coins)}<span class="en">⚡ ${Math.floor(room.energy)}</span>` : "";
+  const en = room ? g.energyIncome(room) : 0;
+  $("income").textContent = room ? `+${+g.income(room).toFixed(1)} 🪙/с` + (en ? ` · +${en} ⚡/с` : "") : "";
 }
 
 function showEnd() {
@@ -294,7 +299,9 @@ function tapAt(sx, sy) {
   const room = game.playerRoom;
   if (!room || !room.alive || game.phase === "over") { closeCell(); return; }
   const p = { x: (sx - view.offX) / view.scale, y: (sy - view.top) / view.scale + view.camY };
-  const i = room.cellRects.findIndex(r => inRect({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, p));
+  const d = room.door, dw = C.DOOR_W;
+  if (inRect({ x: d.x - 34, y: d.y - dw / 2 - 6, w: 68, h: dw + 12 }, p)) { openCell(DOOR); return; }
+  const i = room.cellRects.findIndex(r => inRect({ x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }, p));
   if (i >= 0) openCell(i);
   else closeCell();
 }
@@ -375,15 +382,13 @@ function draw(t) {
 
   // масштаб і камера: під час спавну — ближче й за гравцем, уночі — по ширині, на твою кімнату й привида
   // коли відкрите меню клітинки — твоя кімната піднімається над ним
-  const sheetOpen = selCell >= 0;
-  const top = 62, bottom = sheetOpen ? $("cellSheet").offsetHeight + 8 : g.playerRoom ? 120 : 64;
+  const top = 62, bottom = 56;
   const availH = H - top - bottom;
   const fitW = W / (m.W + 16);
   const want = g.phase === "spawn" ? Math.min(fitW * 1.25, 1.6) : Math.min(fitW, 1.4);
   scale += (want - scale) * 0.08;
   const viewH = availH / scale;
   const focusY = g.phase === "spawn" ? g.player.y
-    : sheetOpen ? g.playerRoom.center.y
     : g.playerRoom ? (g.playerRoom.center.y * 2 + g.ghost.y) / 3 : m.H / 2;
   let targetCam = Math.max(-8, Math.min(m.H + 8 - viewH, focusY - viewH / 2));
   if (viewH >= m.H + 16) targetCam = (m.H - viewH) / 2;
@@ -537,7 +542,13 @@ function drawRoom(r, t) {
   } else if (r.doorHp > 0) {
     const f = r.doorHp / g.doorMax(r);
     ctx.drawImage(IMG.door, d.x - 8, d.y - dw / 2, 16, dw);
+    if (g.armor(r) > 0) {               // морозильник: двері вкриті льодом
+      ctx.fillStyle = "rgba(150,215,255,0.45)"; ctx.fillRect(d.x - 9, d.y - dw / 2 - 1, 18, dw + 2);
+      ctx.strokeStyle = "rgba(230,248,255,0.9)"; ctx.lineWidth = 1;
+      ctx.strokeRect(d.x - 9, d.y - dw / 2 - 1, 18, dw + 2);
+    }
     if (r.hitFlash > 0) { ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fillRect(d.x - 8, d.y - dw / 2, 16, dw); }
+    if (mine && selCell === DOOR) { ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.5; ctx.strokeRect(d.x - 12, d.y - dw / 2 - 4, 24, dw + 8); }
     // тріщини, коли двері слабкі
     if (f < 0.5) {
       ctx.strokeStyle = "rgba(20,10,5,0.9)"; ctx.lineWidth = 1.5;
@@ -546,7 +557,7 @@ function drawRoom(r, t) {
       if (f < 0.25) { ctx.moveTo(d.x + 6, d.y - 24); ctx.lineTo(d.x - 1, d.y - 16); ctx.lineTo(d.x + 4, d.y + 22); }
       ctx.stroke();
     }
-    const bx = r.side === "L" ? d.x - 26 : d.x + 26;
+    const bx = r.side === "L" ? d.x - 20 : d.x + 20;
     ctx.save();
     ctx.translate(bx, d.y);
     bar(-3, -dw / 2, 6, dw, 1, "#222");

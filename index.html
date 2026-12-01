@@ -28,17 +28,14 @@
   <!-- нижня панель -->
   <div id="panel" class="hidden">
     <div id="hint"></div>
-    <div id="actions" class="hidden">
-      <button data-act="bed">🛏️ Ліжко<small></small></button>
-      <button data-act="door">🚪 Двері<small></small></button>
-      <button data-act="repair">🔨 Ремонт<small></small></button>
-    </div>
   </div>
 
-  <!-- клітинка бази -->
-  <div id="cellSheet" class="sheet hidden">
-    <div class="sheet-head"><b id="cellTitle"></b><button id="cellClose">✕</button></div>
-    <div id="cellBody"></div>
+  <!-- меню клітинки / ліжка / дверей — посередині екрана -->
+  <div id="cellSheet" class="modal hidden">
+    <div class="modal-box">
+      <div class="sheet-head"><b id="cellTitle"></b><button id="cellClose">✕</button></div>
+      <div id="cellBody"></div>
+    </div>
   </div>
 
   <!-- меню -->
