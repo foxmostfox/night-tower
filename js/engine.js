@@ -15,7 +15,7 @@ export function makeRng(seed) {           // передбачуваний ген
   };
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const inRect = (r, p, pad = 0) =>
+export const inRect = (r, p, pad = 0) =>
   p.x - pad >= r.x && p.x + pad <= r.x + r.w && p.y - pad >= r.y && p.y + pad <= r.y + r.h;
 
 export class Result {
@@ -43,20 +43,31 @@ export function buildMap(n, cfg, names) {
     const wallX = isLeft ? c.ROOM_W : c.ROOM_W + c.CORRIDOR_W;
     const dir = isLeft ? -1 : 1;                 // куди «всередину» кімнати від стіни
     const dy = y + c.ROOM_H / 2;
+    const rect = { x: x + 6, y: y + 6, w: c.ROOM_W - 12, h: c.ROOM_H - 12 };
+
+    // клітинки бази: стовпчик 0 — біля дверей, далі — вглиб кімнати
+    const gx = rect.x + 8, gy = rect.y + 22, gw = rect.w - 16, gh = rect.h - 30;
+    const cw = gw / c.GRID_COLS, ch = gh / c.GRID_ROWS;
+    const cells = [];
+    for (let r = 0; r < c.GRID_ROWS; r++) {
+      for (let col = 0; col < c.GRID_COLS; col++) {
+        const screenCol = isLeft ? c.GRID_COLS - 1 - col : col;
+        const cell = { x: gx + screenCol * cw, y: gy + r * ch, w: cw, h: ch };
+        cell.cx = cell.x + cw / 2;
+        cell.cy = cell.y + ch / 2;
+        cells.push(cell);
+      }
+    }
+    const bedCell = c.GRID_COLS - 1;             // верхній ряд, найдальший від дверей стовпчик
+
     rooms.push({
       idx: i, name: names[i], side: isLeft ? "L" : "R",
-      rect: { x: x + 6, y: y + 6, w: c.ROOM_W - 12, h: c.ROOM_H - 12 },
+      rect, cellRects: cells, bedCell,
       door: { x: wallX, y: dy },
       doorFront: { x: wallX - dir * 34, y: dy },  // де стоїть привид (у коридорі)
       doorInside: { x: wallX + dir * 50, y: dy },
       center: { x: x + c.ROOM_W / 2, y: dy },
       passage: { x: wallX - 50, y: dy - c.DOOR_W / 2, w: 100, h: c.DOOR_W },
-      turretSpots: [
-        { x: wallX + dir * 24, y: dy - 62 },
-        { x: wallX + dir * 24, y: dy + 62 },
-        { x: wallX + dir * 66, y: dy + 62 },
-      ],
-      bedPos: { x: x + (isLeft ? 50 : c.ROOM_W - 50), y: y + 52 },
     });
   }
   return { W, H, cx, corridor, hall, lair, rooms };
@@ -77,8 +88,8 @@ export class Game {
     this.map = buildMap(n, c, names);
     this.rooms = this.map.rooms.map(m => ({
       ...m, owner: null, alive: false, coins: 0, bed: 1, doorLvl: 1, doorHp: c.DOOR_HP[0],
-      turrets: [], items: new Set(), candleUsed: false, repairReadyAt: 0, silencedUntil: 0,
-      passive: {}, interestTimer: 0, firing: false,
+      cells: new Array(c.GRID_COLS * c.GRID_ROWS).fill(null),   // null або {type, lvl, spent}
+      repairReadyAt: 0, silencedUntil: 0, passive: {}, firing: false, hitFlash: 0,
     }));
 
     this.phase = "spawn";            // spawn → night → over
@@ -96,9 +107,9 @@ export class Game {
     const hall = this.map.hall;
     const passive = this.runner.passive;
     this.player = {
-      kind: "player", x: this.map.cx, y: hall.y + hall.h * 0.6, r: c.PLAYER_RADIUS,
-      speed: c.PLAYER_SPEED * (passive.speed_mult || 1), room: null, emoji: this.runner.emoji,
-      vx: 0, vy: 0,
+      kind: "player", sprite: "runner_" + runner, x: this.map.cx, y: hall.y + hall.h * 0.6,
+      r: c.PLAYER_RADIUS, speed: c.PLAYER_SPEED * (passive.speed_mult || 1), room: null,
+      vx: 0, vy: 0, face: 1,
     };
     this.playerRoom = null;
 
@@ -108,13 +119,12 @@ export class Game {
     const nameIdx = this.shuffle([...c.BOT_NAMES.keys()]).slice(0, botCount);
     const strategies = Object.keys(c.BOT_STRATEGIES);
     this.bots = nameIdx.map(ni => ({
-      kind: "bot", name: c.BOT_NAMES[ni], emoji: c.BOT_EMOJI[ni % c.BOT_EMOJI.length],
+      kind: "bot", name: c.BOT_NAMES[ni], sprite: "bot_" + ni,
       x: hall.x + 40 + this.rand() * (hall.w - 80), y: hall.y + 40 + this.rand() * (hall.h - 80),
       r: c.PLAYER_RADIUS, speed: c.BOT_SPEED_MIN + this.rand() * (c.BOT_SPEED_MAX - c.BOT_SPEED_MIN),
       delay: c.BOT_START_DELAY_MIN + this.rand() * (c.BOT_START_DELAY_MAX - c.BOT_START_DELAY_MIN),
-      room: null, target: null, path: [], dead: false,
+      room: null, target: null, path: [], dead: false, face: 1,
       order: c.BOT_STRATEGIES[this.pick(strategies)], step: 0,
-      wishlist: this.shuffle(Object.keys(c.ITEMS)),
     }));
 
     // привид: випадковий, якщо не задано
@@ -122,7 +132,7 @@ export class Game {
     this.ghost = {
       id: gid, kind: c.GHOSTS[gid], level: 1, bonus: 0, hp: 0, state: "hidden",
       x: this.map.cx, y: this.map.lair.y + this.map.lair.h / 2, path: [], target: null,
-      timer: 0, retargetTimer: 0, screamTimer: 0,
+      timer: 0, retargetTimer: 0, screamTimer: 0, face: 1,
     };
     this.ghost.hp = this.ghostMaxHp();
     this.event(`🏃 Біжи! ${c.SPAWN_SECONDS} с, щоб забігти в кімнату. Цієї ночі: ${this.ghost.kind.emoji} ${this.ghost.kind.name}`);
@@ -146,16 +156,21 @@ export class Game {
   takeEvents() { const e = this.events; this.events = []; return e; }
 
   // ================= характеристики =================
-  mult(room, key) {
-    let m = room.passive[key] ?? 1;
-    for (const it of room.items) m *= this.cfg.ITEMS[it][key] ?? 1;
-    return m;
+  sumCells(room, type, key) {
+    const B = this.cfg.BUILDINGS[type];
+    let s = 0;
+    for (const cell of room.cells) if (cell && cell.type === type) s += B[key][cell.lvl - 1];
+    return s;
   }
-  income(room) { return this.cfg.BED_INCOME[room.bed - 1] * this.mult(room, "income_mult"); }
-  doorMax(room) { return Math.round(this.cfg.DOOR_HP[room.doorLvl - 1] * this.mult(room, "door_hp_mult")); }
-  turretDps(room) {
-    return room.turrets.reduce((s, l) => s + this.cfg.TURRET_DAMAGE[l - 1], 0) * this.mult(room, "turret_mult");
+  countCells(room, type) { return room.cells.filter(c => c && c.type === type).length; }
+  income(room) { return this.cfg.BED_INCOME[room.bed - 1] * (room.passive.income_mult ?? 1); }
+  doorMax(room) {
+    return Math.round((this.cfg.DOOR_HP[room.doorLvl - 1] + this.sumCells(room, "brick", "door_hp")) *
+      (room.passive.door_hp_mult ?? 1));
   }
+  doorRegen(room) { return this.sumCells(room, "moss", "regen"); }
+  armor(room) { return Math.min(this.cfg.ARMOR_MAX_REDUCE, this.sumCells(room, "armor", "reduce")); }
+  turretDps(room) { return this.sumCells(room, "turret", "damage") * (room.passive.turret_mult ?? 1); }
   ghostMaxHp() {
     const c = this.cfg, g = this.ghost;
     return c.GHOST_HP_BASE * (1 + c.GHOST_HP_GROWTH) ** (g.level - 1) * (g.kind.hp_mult ?? 1);
@@ -166,25 +181,23 @@ export class Game {
   }
   ghostSpeed() { return this.cfg.GHOST_SPEED * (this.ghost.kind.speed_mult ?? 1); }
 
-  // ---- ціни (null = максимум) ----
+  // ---- ціни (null = максимум або неможливо) ----
   priceBed(r) { return this.cfg.BED_UPGRADE_COST[r.bed - 1] ?? null; }
   priceDoor(r) { return this.cfg.DOOR_UPGRADE_COST[r.doorLvl - 1] ?? null; }
   priceRepair(r) { return Math.max(1, Math.round(this.cfg.REPAIR_COST * (r.passive.repair_cost_mult ?? 1))); }
-  weakestTurret(r) {
-    let best = -1;
-    r.turrets.forEach((l, i) => {
-      if (l - 1 < this.cfg.TURRET_UPGRADE_COST.length && (best < 0 || l < r.turrets[best])) best = i;
-    });
-    return best;
+  priceBuild(r, type) {
+    const B = this.cfg.BUILDINGS[type];
+    return Math.round(B.cost[0] * (1 + this.cfg.BUILD_PRICE_GROWTH * this.countCells(r, type)));
   }
-  priceTurret(r) {
-    if (r.turrets.length < this.cfg.TURRET_SLOTS) return this.cfg.TURRET_BUILD_COST;
-    const i = this.weakestTurret(r);
-    return i < 0 ? null : this.cfg.TURRET_UPGRADE_COST[r.turrets[i] - 1];
+  priceUpgrade(r, i) {
+    const cell = r.cells[i];
+    if (!cell) return null;
+    return this.cfg.BUILDINGS[cell.type].cost[cell.lvl] ?? null;
   }
-  priceItem(r, id) {
-    if (r.items.has(id)) return null;
-    return Math.round(this.cfg.ITEMS[id].price * (r.passive.item_cost_mult ?? 1));
+  freeCells(r) {
+    const out = [];
+    r.cells.forEach((cell, i) => { if (!cell && i !== r.bedCell) out.push(i); });
+    return out;
   }
 
   // ================= дії (спільні для гравця й ботів) =================
@@ -197,6 +210,11 @@ export class Game {
       if (room.coins < price) return new Result(false, `Треба ${price} 🪙`);
       room.coins -= price;
       return null;
+    };
+    const keepDoorRatio = fn => {         // будівлі міняють макс. HP — HP дверей зсуваємо разом
+      const old = this.doorMax(room);
+      fn();
+      room.doorHp = Math.max(0, Math.min(this.doorMax(room), room.doorHp + this.doorMax(room) - old));
     };
     let err;
     switch (action) {
@@ -219,27 +237,33 @@ export class Game {
         room.repairReadyAt = this.time + c.REPAIR_COOLDOWN * (room.passive.repair_cooldown_mult ?? 1);
         return new Result(true, "🔨 Підлатано");
       }
-      case "turret": {
-        if (room.turrets.length < c.TURRET_SLOTS) {
-          if ((err = pay(c.TURRET_BUILD_COST))) return err;
-          room.turrets.push(1);
-          return new Result(true, `🗼 Нова турель`);
-        }
-        const i = this.weakestTurret(room);
-        if (i < 0) return new Result(false, "Усі турелі на максимумі");
-        if ((err = pay(c.TURRET_UPGRADE_COST[room.turrets[i] - 1]))) return err;
-        room.turrets[i]++;
-        return new Result(true, `🗼 Турель → рівень ${room.turrets[i]}`);
+      case "build": {                    // arg = {cell, type}
+        const B = c.BUILDINGS[arg?.type];
+        const i = arg?.cell;
+        if (!B) return new Result(false, "Невідома будівля");
+        if (!(i >= 0 && i < room.cells.length) || i === room.bedCell) return new Result(false, "Тут не можна");
+        if (room.cells[i]) return new Result(false, "Клітинка зайнята");
+        const price = this.priceBuild(room, arg.type);
+        if ((err = pay(price))) return err;
+        keepDoorRatio(() => { room.cells[i] = { type: arg.type, lvl: 1, spent: price }; });
+        return new Result(true, `${B.emoji} ${B.name} збудовано`);
       }
-      case "item": {
-        const it = c.ITEMS[arg];
-        if (!it) return new Result(false, "Немає такого предмета");
-        if (room.items.has(arg)) return new Result(false, "Вже є");
-        if ((err = pay(this.priceItem(room, arg)))) return err;
-        const old = this.doorMax(room);
-        room.items.add(arg);
-        room.doorHp += this.doorMax(room) - old;
-        return new Result(true, `${it.emoji} ${it.name}`);
+      case "upgrade": {                  // arg = номер клітинки
+        const cell = room.cells[arg];
+        if (!cell) return new Result(false, "Тут порожньо");
+        const price = this.priceUpgrade(room, arg);
+        if ((err = pay(price))) return err;
+        keepDoorRatio(() => { cell.lvl++; cell.spent += price; });
+        const B = c.BUILDINGS[cell.type];
+        return new Result(true, `${B.emoji} ${B.name} → рівень ${cell.lvl}`);
+      }
+      case "sell": {                     // arg = номер клітинки
+        const cell = room.cells[arg];
+        if (!cell) return new Result(false, "Тут порожньо");
+        const back = Math.floor(cell.spent * c.SELL_REFUND);
+        keepDoorRatio(() => { room.cells[arg] = null; });
+        room.coins += back;
+        return new Result(true, `Продано: +${back} 🪙`);
       }
     }
     return new Result(false, "Невідома дія");
@@ -248,8 +272,9 @@ export class Game {
   upgradeBed() { return this.act(this.playerRoom, "bed"); }
   upgradeDoor() { return this.act(this.playerRoom, "door"); }
   repairDoor() { return this.act(this.playerRoom, "repair"); }
-  turret() { return this.act(this.playerRoom, "turret"); }
-  buyItem(id) { return this.act(this.playerRoom, "item", id); }
+  build(cell, type) { return this.act(this.playerRoom, "build", { cell, type }); }
+  upgradeCell(cell) { return this.act(this.playerRoom, "upgrade", cell); }
+  sell(cell) { return this.act(this.playerRoom, "sell", cell); }
   quit() { if (this.phase !== "over") { this.result = "quit"; this.finish(); } }
 
   // ================= рух =================
@@ -270,6 +295,7 @@ export class Game {
     if (len > 1) { dx /= len; dy /= len; }
     this.player.vx = dx;
     this.player.vy = dy;
+    if (dx) this.player.face = Math.sign(dx);
   }
 
   movePlayer(dt) {
@@ -307,19 +333,20 @@ export class Game {
     room.owner = who;
     room.alive = true;
     who.room = room;
-    who.x = room.center.x;
-    who.y = room.center.y + 30;
+    const bed = room.cellRects[room.bedCell];
+    who.x = bed.cx;                       // лягає на ліжко
+    who.y = bed.cy;
     if (who.kind === "player") {
       room.passive = { ...this.runner.passive };
       room.coins = c.START_COINS + (room.passive.start_coins ?? 0);
       this.playerRoom = room;
-      this.event(`🚪 Ти в кімнаті «${room.name}». Двері зачинено!`);
+      this.event(`🚪 Ти в кімнаті «${room.name}». Тицяй на клітинки, щоб будувати!`);
     } else {
       room.coins = c.START_COINS;
       // якщо гравець стояв у прорізі цих дверей — виштовхуємо в коридор
       const p = this.player;
       if (!p.room && inRect(room.passage, p)) { p.x = room.doorFront.x; p.y = room.doorFront.y; }
-      this.event(`${who.emoji} ${who.name} зайняв(ла) «${room.name}»`);
+      this.event(`${who.name} зайняв(ла) «${room.name}»`);
     }
     room.doorHp = this.doorMax(room);
   }
@@ -331,6 +358,18 @@ export class Game {
     path.push({ x: m.cx, y: room.door.y }, room.doorInside, room.center);
     bot.target = room;
     bot.path = path;
+  }
+
+  moveAlong(e, speed, dt) {
+    let step = speed * dt;
+    while (step > 0 && e.path.length) {
+      const wp = e.path[0];
+      const d = dist(e, wp);
+      if (Math.abs(wp.x - e.x) > 1) e.face = Math.sign(wp.x - e.x);
+      if (d <= step) { e.x = wp.x; e.y = wp.y; step -= d; e.path.shift(); }
+      else { e.x += ((wp.x - e.x) / d) * step; e.y += ((wp.y - e.y) / d) * step; step = 0; }
+    }
+    return e.path.length === 0;
   }
 
   moveBots(dt) {
@@ -346,14 +385,7 @@ export class Game {
         pool.sort((a, z) => dist(b, a.door) - dist(b, z.door));
         this.botPathTo(b, b.target ? pool[0] : this.pick(pool));
       }
-      let step = b.speed * dt;
-      while (step > 0 && b.path.length) {
-        const wp = b.path[0];
-        const d = dist(b, wp);
-        if (d <= step) { b.x = wp.x; b.y = wp.y; step -= d; b.path.shift(); }
-        else { b.x += ((wp.x - b.x) / d) * step; b.y += ((wp.y - b.y) / d) * step; step = 0; }
-      }
-      if (!b.path.length && b.target && !b.target.owner) this.occupy(b.target, b);
+      if (this.moveAlong(b, b.speed, dt) && b.target && !b.target.owner) this.occupy(b.target, b);
     }
   }
 
@@ -417,17 +449,9 @@ export class Game {
     for (const r of this.rooms) {
       if (!r.alive) continue;
       r.coins += this.income(r) * dt;
-      for (const id of r.items) {
-        const d = this.cfg.ITEMS[id];
-        if (d.interest) {
-          r.interestTimer += dt;
-          if (r.interestTimer >= d.interest_every) {
-            r.interestTimer -= d.interest_every;
-            r.coins += Math.min(d.interest_max, r.coins * d.interest);
-          }
-        }
-        if (d.door_regen) r.doorHp = Math.min(this.doorMax(r), r.doorHp + this.doorMax(r) * d.door_regen * dt);
-      }
+      const regen = this.doorRegen(r);
+      if (regen) r.doorHp = Math.min(this.doorMax(r), r.doorHp + this.doorMax(r) * regen * dt);
+      if (r.hitFlash > 0) r.hitFlash -= dt;
     }
   }
 
@@ -444,7 +468,7 @@ export class Game {
     }
   }
 
-  threat(room) { return room.doorHp + this.turretDps(room) * 8; }
+  threat(room) { return room.doorHp / (1 - this.armor(room)) + this.turretDps(room) * 8; }
 
   chooseTarget() {
     const g = this.ghost;
@@ -461,25 +485,14 @@ export class Game {
     this.event(room === this.playerRoom ? "👣 Привид летить ДО ТЕБЕ!" : `👣 Привид летить до «${room.name}»`);
   }
 
-  moveGhost(dt) {
-    const g = this.ghost;
-    let step = this.ghostSpeed() * dt;
-    while (step > 0 && g.path.length) {
-      const wp = g.path[0];
-      const d = dist(g, wp);
-      if (d <= step) { g.x = wp.x; g.y = wp.y; step -= d; g.path.shift(); }
-      else { g.x += ((wp.x - g.x) / d) * step; g.y += ((wp.y - g.y) / d) * step; step = 0; }
-    }
-    return g.path.length === 0;
-  }
-
   turretsShoot(dt) {
     const g = this.ghost;
     for (const r of this.rooms) {
       r.firing = false;
-      if (!r.alive || !r.turrets.length || this.time < r.silencedUntil) continue;
-      if (dist(g, r.doorFront) <= this.cfg.TURRET_RANGE) {
-        g.hp -= this.turretDps(r) * dt;
+      if (!r.alive || this.time < r.silencedUntil) continue;
+      const dps = this.turretDps(r);
+      if (dps > 0 && dist(g, r.doorFront) <= this.cfg.TURRET_RANGE) {
+        g.hp -= dps * dt;
         r.firing = true;
       }
     }
@@ -511,7 +524,7 @@ export class Game {
     if (this.checkGhostDead()) return;
 
     if (g.state === "retreat") {
-      if (this.moveGhost(dt)) g.state = "healing";
+      if (this.moveAlong(g, this.ghostSpeed(), dt)) g.state = "healing";
       return;
     }
 
@@ -519,7 +532,7 @@ export class Game {
     if (!room || !room.alive) { this.chooseTarget(); return; }
 
     if (g.state === "moving") {
-      if (this.moveGhost(dt)) {
+      if (this.moveAlong(g, this.ghostSpeed(), dt)) {
         g.state = "attacking";
         g.screamTimer = g.kind.scream_every ?? 0;
         this.event(room === this.playerRoom ? "💥 Привид ламає ТВОЇ двері!" : `💥 Привид ламає двері «${room.name}»`);
@@ -536,13 +549,10 @@ export class Game {
         this.event(`😱 Крик! Турелі «${room.name}» мовчать ${g.kind.scream_silence} с`);
       }
     }
-    const dmg = this.ghostDamage() * this.mult(room, "ghost_dmg_mult") * dt;
+    const dmg = this.ghostDamage() * (1 - this.armor(room)) * dt;
     room.doorHp -= dmg;
-    let reflect = 0;
-    for (const it of room.items) reflect += c.ITEMS[it].reflect ?? 0;
-    g.hp -= dmg * reflect;
+    room.hitFlash = 0.15;
     if (g.kind.ability === "vampire") g.hp = Math.min(this.ghostMaxHp(), g.hp + dmg * g.kind.lifesteal);
-    if (this.checkGhostDead()) return;
 
     if (room.doorHp <= 0) { this.doorBroken(room); return; }
 
@@ -590,13 +600,6 @@ export class Game {
   }
 
   doorBroken(room) {
-    const it = this.cfg.ITEMS.svichka;
-    if (room.items.has("svichka") && !room.candleUsed) {
-      room.candleUsed = true;
-      room.doorHp = this.doorMax(room) * it.save_once;
-      this.event(`🕯️ Свічка-оберіг врятувала «${room.name}»!`);
-      return;
-    }
     room.doorHp = 0;
     room.alive = false;
     room.owner.dead = true;
@@ -606,7 +609,7 @@ export class Game {
       this.event("☠️ Двері впали… Привид дістав тебе.");
       this.finish();
     } else {
-      this.event(`☠️ ${room.owner.emoji} ${room.owner.name} («${room.name}») не вижив(ла)…`);
+      this.event(`☠️ ${room.owner.name} («${room.name}») не вижив(ла)…`);
       this.chooseTarget();
     }
   }
@@ -618,15 +621,27 @@ export class Game {
       if (this.act(room, "repair").ok) return;
     }
     const want = bot.order[bot.step % bot.order.length];
-    let price, arg;
-    if (want === "item") {
-      arg = bot.wishlist.find(i => !room.items.has(i));
-      price = arg ? this.priceItem(room, arg) : null;
-    } else {
-      price = { bed: this.priceBed, door: this.priceDoor, turret: this.priceTurret }[want].call(this, room);
+    let action = want, arg, price;
+    if (want === "bed") price = this.priceBed(room);
+    else if (want === "door") price = this.priceDoor(room);
+    else {
+      // turret / block: будуємо на вільній клітинці біля дверей, інакше качаємо найслабшу
+      const type = want === "turret" ? "turret" : ["brick", "brick", "armor", "moss"][bot.step % 4];
+      const free = this.freeCells(room);
+      const limit = want === "turret" ? 4 : 3;
+      if (free.length && this.countCells(room, type) < limit) {
+        action = "build"; arg = { cell: free[0], type }; price = this.priceBuild(room, type);
+      } else {
+        let best = -1;
+        room.cells.forEach((cell, i) => {
+          if (cell && cell.type === type && this.priceUpgrade(room, i) != null &&
+              (best < 0 || cell.lvl < room.cells[best].lvl)) best = i;
+        });
+        action = "upgrade"; arg = best; price = best < 0 ? null : this.priceUpgrade(room, best);
+      }
     }
     if (price == null) { bot.step++; return; }
-    if (room.coins >= price) { this.act(room, want, arg); bot.step++; }
+    if (room.coins >= price) { this.act(room, action, arg); bot.step++; }
   }
 
   // ================= кінець =================

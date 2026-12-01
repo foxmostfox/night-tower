@@ -9,7 +9,7 @@ export const CONFIG = {
   SPAWN_SECONDS: 30,        // скільки часу бігати холом і обирати кімнату
   SPAWN_ALL_IN_SECONDS: 3,  // якщо всі вже сховались — відлік скорочується до цього
   SURVIVAL_SECONDS: 600,    // «Виживання»: тривалість ночі (10 хв)
-  START_COINS: 40,
+  START_COINS: 60,
 
   ROOMS_MIN: 6,
   ROOMS_MAX: 8,
@@ -25,6 +25,12 @@ export const CONFIG = {
   LAIR_H: 170,              // лігво привида вгорі
   HALL_H: 240,              // хол-спавн унизу
   DOOR_W: 74,               // ширина дверного прорізу
+  TILE: 32,                 // розмір плитки текстури на мапі
+
+  // ---------- Клітинки бази ----------
+  GRID_COLS: 3,             // кімната ділиться на 3×3 клітинки
+  GRID_ROWS: 3,
+  // клітинка з ліжком — у дальньому від дверей куті (рахуємо від дверей: 0 = біля дверей)
 
   // ---------- Рух ----------
   PLAYER_SPEED: 230,
@@ -39,30 +45,41 @@ export const CONFIG = {
   BED_UPGRADE_COST: [30, 70, 150, 300, 550, 900, 1400],
 
   // ---------- Двері ----------
-  DOOR_HP: [100, 180, 300, 480, 750, 1100, 1600, 2300],
-  DOOR_UPGRADE_COST: [40, 90, 180, 350, 600, 1000, 1500], // прокачка = ще й повний ремонт
-  REPAIR_COST: 15,
-  REPAIR_FRACTION: 0.25,    // ремонт лікує 25% макс. HP
-  REPAIR_COOLDOWN: 4,
+  DOOR_HP: [300, 480, 720, 1050, 1500, 2100, 2900, 4000],
+  DOOR_UPGRADE_COST: [50, 110, 220, 400, 650, 1000, 1500], // прокачка = ще й повний ремонт
+  REPAIR_COST: 12,
+  REPAIR_FRACTION: 0.12,    // ремонт лікує 12% макс. HP
+  REPAIR_COOLDOWN: 5,
 
-  // ---------- Турелі ----------
-  TURRET_SLOTS: 3,
-  TURRET_BUILD_COST: 60,
-  TURRET_DAMAGE: [4, 7, 11, 16, 23, 32],                // шкода/с
-  TURRET_UPGRADE_COST: [70, 140, 260, 450, 700],
+  // ---------- Будівлі на клітинках ----------
+  // cost[рівень-1] — ціна побудови (рівень 1) і кожної прокачки.
+  // Кожна наступна така сама будівля в кімнаті дорожча на BUILD_PRICE_GROWTH (50%).
+  BUILD_PRICE_GROWTH: 0.5,
+  SELL_REFUND: 0.5,         // продаж повертає 50% витраченого
+  BUILDINGS: {
+    turret: { name: "Турель", emoji: "🗼", desc: "Стріляє в привида біля твоїх дверей",
+              cost: [60, 110, 200, 350, 600], damage: [6, 10, 16, 24, 35] },     // шкода/с
+    brick:  { name: "Цегляна стіна", emoji: "🧱", desc: "Додає дверям HP",
+              cost: [40, 80, 150, 280, 480], door_hp: [80, 170, 300, 480, 750] },
+    moss:   { name: "Цілющий мох", emoji: "🌿", desc: "Двері самі лагодяться щосекунди",
+              cost: [90, 170, 300, 500], regen: [0.006, 0.011, 0.017, 0.025] },  // частка макс. HP/с
+    armor:  { name: "Залізна плита", emoji: "🛡️", desc: "Привид б'є двері слабше",
+              cost: [120, 240, 420, 700], reduce: [0.10, 0.17, 0.23, 0.28] },     // −шкоди (не більше 60% разом)
+  },
+  ARMOR_MAX_REDUCE: 0.6,
   TURRET_RANGE: 80,         // стріляють, лише коли привид біля СВОЇХ дверей (навпроти — 92, не дістають)
 
   // ---------- Привид ----------
-  GHOST_HP_BASE: 500,
-  GHOST_HP_GROWTH: 0.24,    // +24% HP за рівень
+  GHOST_HP_BASE: 450,
+  GHOST_HP_GROWTH: 0.22,    // +22% HP за рівень
   GHOST_DMG_BASE: 12,       // шкода дверям/с на 1 рівні
-  GHOST_DMG_GROWTH: 0.18,
-  GHOST_LEVEL_SECONDS: 45,  // раз на скільки секунд сильнішає
-  GHOST_SPEED: 110,
-  GHOST_RETREAT_AT: 0.25,   // тікає в лігво, коли HP < 25%
-  GHOST_HEAL_PER_SEC: 0.08,
-  GHOST_RETARGET_SECONDS: 20,
-  GHOST_RETARGET_CHANCE: 0.35,
+  GHOST_DMG_GROWTH: 0.21,
+  GHOST_LEVEL_SECONDS: 50,  // раз на скільки секунд сильнішає
+  GHOST_SPEED: 100,
+  GHOST_RETREAT_AT: 0.3,    // тікає в лігво, коли HP < 30%
+  GHOST_HEAL_PER_SEC: 0.07,
+  GHOST_RETARGET_SECONDS: 15,
+  GHOST_RETARGET_CHANCE: 0.4,
   GHOST_RESPAWN_SECONDS: 20,  // «Нескінченний»: воскресає через 20 с…
   GHOST_RESPAWN_LEVELS: 2,    // …на 2 рівні сильнішим
 
@@ -89,35 +106,22 @@ export const CONFIG = {
   // ---------- Привиди ---------- (гравець НЕ обирає: щоночі випадковий)
   GHOSTS: {
     blukach:   { emoji: "👻", name: "Блукач",  desc: "Звичайний привид без хитрощів", ability: null },
-    revun:     { emoji: "😱", name: "Ревун",   desc: "Раз на 25 с кричить — турелі кімнати мовчать 5 с",
-                 ability: "scream", scream_every: 25, scream_silence: 5 },
+    revun:     { emoji: "😱", name: "Ревун",   desc: "Раз на 25 с кричить — турелі кімнати мовчать 4 с",
+                 ability: "scream", scream_every: 25, scream_silence: 4 },
     tin:       { emoji: "🌑", name: "Тінь",    desc: "Літає втричі швидше, частіше міняє ціль, але HP −20%",
                  ability: "fast", speed_mult: 3, hp_mult: 0.8, retarget_mult: 0.5 },
     pozhyrach: { emoji: "🧛", name: "Пожирач", desc: "Лікується на 25% від шкоди дверям",
                  ability: "vampire", lifesteal: 0.25 },
   },
 
-  // ---------- Предмети ---------- (кожен — раз на кімнату)
-  ITEMS: {
-    magnet:  { emoji: "🧲", name: "Монетний магніт", price: 120, desc: "+25% доходу від ліжка", income_mult: 1.25 },
-    zasuv:   { emoji: "🔩", name: "Залізний засув",  price: 150, desc: "+30% макс. HP дверей", door_hp_mult: 1.3 },
-    dzvin:   { emoji: "🔔", name: "Дзвін тривоги",   price: 180, desc: "Турелі б'ють на 25% сильніше", turret_mult: 1.25 },
-    sil:     { emoji: "🧂", name: "Сольова смуга",   price: 200, desc: "Привид б'є ці двері на 20% слабше", ghost_dmg_mult: 0.8 },
-    skarb:   { emoji: "🐷", name: "Скарбничка",      price: 100, desc: "Кожні 10 с +2% твоїх монет (до 40)",
-               interest_every: 10, interest: 0.02, interest_max: 40 },
-    latky:   { emoji: "🧵", name: "Чарівні латки",   price: 220, desc: "Двері самі лагодяться на 1.5%/с", door_regen: 0.015 },
-    polyn:   { emoji: "🌿", name: "Пучок полину",    price: 250, desc: "30% шкоди по дверях летить назад у привида", reflect: 0.3 },
-    svichka: { emoji: "🕯️", name: "Свічка-оберіг",   price: 300, desc: "Раз рятує: зламані двері → 50% HP", save_once: 0.5 },
-  },
-
   // ---------- Боти ----------
+  // bed / door / turret / block — що бот купує по черзі
   BOT_STRATEGIES: {
-    oshchadlyvyi: ["bed", "bed", "bed", "door", "turret", "bed", "door", "turret"],
-    budivelnyk:   ["door", "bed", "door", "turret", "door", "bed", "turret"],
-    strilets:     ["turret", "bed", "turret", "door", "turret", "bed", "door"],
-    balans:       ["bed", "door", "turret", "bed", "door", "turret", "item"],
+    oshchadlyvyi: ["bed", "bed", "bed", "door", "turret", "bed", "door", "turret", "block"],
+    budivelnyk:   ["door", "bed", "block", "door", "turret", "bed", "block", "turret"],
+    strilets:     ["turret", "bed", "turret", "door", "turret", "bed", "door", "block"],
+    balans:       ["bed", "door", "turret", "bed", "block", "turret", "door", "block"],
   },
   BOT_NAMES: ["Ліна", "Тарас", "Ярка", "Остап", "Мирося", "Богдан", "Зоряна", "Нестор"],
-  BOT_EMOJI: ["🧒", "👧", "🧑", "👦", "👩", "🧔", "👱", "🧕"],
   BOT_REPAIR_BELOW: 0.5,
 };

@@ -11,6 +11,13 @@
 <body>
   <canvas id="scene"></canvas>
 
+  <!-- завантаження текстур -->
+  <div id="loading" class="screen center">
+    <h1>🏰 Нічна вежа</h1>
+    <div class="loadbar"><div id="loadfill"></div></div>
+    <p id="loadtext" class="sub">Завантажую текстури…</p>
+  </div>
+
   <!-- верхня панель -->
   <div id="hud" class="hidden">
     <div class="row"><span id="timer"></span><span id="coins"></span></div>
@@ -25,19 +32,17 @@
       <button data-act="bed">🛏️ Ліжко<small></small></button>
       <button data-act="door">🚪 Двері<small></small></button>
       <button data-act="repair">🔨 Ремонт<small></small></button>
-      <button data-act="turret">🗼 Турель<small></small></button>
-      <button data-act="items" class="wide">🎒 Предмети</button>
     </div>
   </div>
 
-  <!-- предмети -->
-  <div id="items" class="sheet hidden">
-    <div class="sheet-head"><b>🎒 Предмети</b><button id="itemsClose">✕</button></div>
-    <div id="itemList"></div>
+  <!-- клітинка бази -->
+  <div id="cellSheet" class="sheet hidden">
+    <div class="sheet-head"><b id="cellTitle"></b><button id="cellClose">✕</button></div>
+    <div id="cellBody"></div>
   </div>
 
   <!-- меню -->
-  <div id="menu" class="screen">
+  <div id="menu" class="screen hidden">
     <h1>🏰 Нічна вежа</h1>
     <p class="sub">Сховайся в кімнаті й протримайся до світанку</p>
     <div class="label">Режим</div>

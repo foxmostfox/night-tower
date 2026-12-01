@@ -1,0 +1,2 @@
+// Згенеровано tools/make_textures.py — не редагуй руками
+export const ASSET_NAMES = ["bed_1", "bed_2", "bed_3", "bed_4", "block_armor", "block_brick", "block_moss", "bot_0", "bot_1", "bot_2", "bot_3", "bot_4", "bot_5", "bot_6", "bot_7", "door", "ghost_blukach", "ghost_pozhyrach", "ghost_revun", "ghost_tin", "grave", "runner_gvynt", "runner_kremin", "runner_myshko", "runner_shepit", "runner_sova", "tile_hall", "tile_lair", "tile_stone", "tile_wall", "tile_wood", "turret_1", "turret_2", "turret_3"];
