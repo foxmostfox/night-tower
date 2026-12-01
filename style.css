@@ -97,14 +97,19 @@ img.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 #loadfill { height: 100%; width: 0%; background: linear-gradient(90deg, #7b5cff, #ffd166); transition: width .15s; }
 .runner img.px { width: 40px; height: 40px; }
 .opt { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--btn); color: var(--text);
-  border: 0; border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; text-align: left; font-size: 14px; }
+  border-radius: 12px; padding: 8px 8px 8px 10px; margin-bottom: 6px; text-align: left; font-size: 14px; }
 .opt img.px { width: 40px; height: 40px; flex: none; }
 .opt .txt { flex: 1; color: var(--muted); font-size: 12px; }
 .opt .txt b { color: var(--text); font-size: 14px; }
-.opt .price { color: var(--gold); font-weight: 700; white-space: nowrap; }
-.opt[disabled] { opacity: .5; }
-.opt[disabled] .price { color: var(--muted); }
-.opt.sell .price { color: var(--green); }
+/* зелена кнопка праворуч */
+.opt button.buy { flex: none; min-width: 84px; border: 0; border-radius: 10px; padding: 7px 8px;
+  background: #2fa35a; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-weight: 700; box-shadow: 0 3px 0 #1d6e3b; }
+.opt button.buy:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d6e3b; }
+.opt button.buy .lbl { font-size: 14px; }
+.opt button.buy .cost { font-size: 11px; font-weight: 600; line-height: 1.25; text-align: center; }
+.opt button.buy:disabled { background: #4a4560; color: #b9b3d4; box-shadow: 0 3px 0 #2e2a40; }
+.opt.sell button.buy { background: #c0392b; box-shadow: 0 3px 0 #7d2219; }
 .cellinfo { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; color: var(--muted); font-size: 13px; }
 .cellinfo img.px { width: 56px; height: 56px; }
 .cellinfo b { color: var(--text); font-size: 15px; }
