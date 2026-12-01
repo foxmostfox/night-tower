@@ -102,13 +102,18 @@ let openedAt = 0;
 function closeCell() { selCell = -1; $("cellSheet").classList.add("hidden"); }
 // тап повз меню закриває його. Але НЕ одразу після відкриття: той самий дотик, що відкрив меню,
 // браузер ще «клацає» по темному фону — через це меню закривалось за мить.
+const GUARD_MS = 450;
+// «Щит» від подвійного кліку: перші 0,45 с після відкриття меню жоден клік у ньому не рахується
+// (ні купівля, ні продаж, ні закриття) — інакше дотик, що відкрив меню, натискав кнопку під пальцем.
 $("cellSheet").addEventListener("click", e => {
-  if (e.target.id === "cellSheet" && performance.now() - openedAt > 450) closeCell();
-});
+  if (performance.now() - openedAt < GUARD_MS) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+$("cellSheet").addEventListener("click", e => { if (e.target.id === "cellSheet") closeCell(); });
 
 function openCell(i) {
   selCell = i;
   openedAt = performance.now();
+  sellArmed = { cell: -1, t: 0 };
   $("cellSheet").classList.remove("hidden");
   haptic("light");
   renderCell(true);
@@ -120,6 +125,7 @@ const BUILD_SPRITE = { turret: "turret_1" };          // решта будіве
 const spriteOf = type => BUILD_SPRITE[type] || type;
 const CUR = { coins: "🪙", energy: "⚡" };
 let curTab = "defense";
+let sellArmed = { cell: -1, t: 0 };   // перше натискання «Продати» лише питає «точно?»
 function statText(type, lvl) {
   const B = C.BUILDINGS[type];
   if (type === "turret") return `Шкода ${B.damage[lvl - 1]}/с`;
@@ -146,21 +152,36 @@ function renderCell(force) {
   const cell = selCell >= 0 ? room.cells[selCell] : null;
   const cdLeft = Math.max(0, Math.ceil(room.repairReadyAt - g.time));
   // перемальовуємо лише коли щось змінилось (інакше кнопки «блимають» під пальцем)
-  const key = JSON.stringify([selCell, cell, coins, energy, room.bed, room.doorLvl, Math.round(room.doorHp), cdLeft, curTab]);
+  const armedNow = sellArmed.cell === selCell && performance.now() - sellArmed.t < 3000;
+  const key = JSON.stringify([selCell, cell, coins, energy, room.bed, room.doorLvl, Math.round(room.doorHp), cdLeft, curTab, armedNow]);
   if (!force && key === cellKey) return;
   cellKey = key;
   const body = $("cellBody");
   body.innerHTML = "";
   // cost — {coins, energy} (кнопку можна натиснути, якщо вистачає) або рядок (тоді кнопка вимкнена)
-  const opt = (img, title, desc, cost, onClick, cls = "") => {
-    const b = document.createElement("button");
-    b.className = "opt " + cls;
+  // рядок меню: ЗЛІВА — що це (картинка, назва, опис), СПРАВА — зелена кнопка з ціною.
+  // cost — {coins, energy} (кнопка активна, якщо вистачає) або рядок (тоді кнопка сіра: MAX, ліміт…)
+  const opt = (img, title, desc, cost, onClick, cls = "", btn = "Купити") => {
+    const row = document.createElement("div");
+    row.className = "opt " + cls;
     const priceText = typeof cost === "string" ? cost : fmtCost(cost);
-    b.innerHTML = `<img class="px" src="${src(img)}" alt=""><span class="txt"><b>${title}</b><br>${desc}</span>` +
-      `<span class="price">${priceText}</span>`;
-    b.disabled = cls.includes("sell") ? false : typeof cost === "string" || !g.canAfford(room, cost);
-    b.onclick = () => { const r = onClick(); haptic(r.ok ? "medium" : "soft"); toast(r.msg); renderCell(true); };
-    body.appendChild(b);
+    const sell = cls.includes("sell");
+    const label = sell ? "Продати" : typeof cost === "string" ? "" : btn;
+    row.innerHTML = `<img class="px" src="${src(img)}" alt=""><span class="txt"><b>${title}</b><br>${desc}</span>` +
+      `<button class="buy"><span class="lbl">${label}</span><span class="cost">${priceText}</span></button>`;
+    const b = row.querySelector("button");
+    b.disabled = sell ? false : typeof cost === "string" || !g.canAfford(room, cost);
+    b.onclick = () => {
+      if (sell && !(sellArmed.cell === selCell && performance.now() - sellArmed.t < 3000)) {
+        sellArmed = { cell: selCell, t: performance.now() };   // продаж — лише з другого натискання
+        haptic("soft");
+        renderCell(true);
+        return;
+      }
+      sellArmed = { cell: -1, t: 0 };
+      const r = onClick(); haptic(r.ok ? "medium" : "soft"); toast(r.msg); renderCell(true);
+    };
+    body.appendChild(row);
     return b;
   };
 
@@ -171,10 +192,10 @@ function renderCell(force) {
     const nextHp = k ? Math.round(C.DOOR_HP[room.doorLvl] * mx / C.DOOR_HP[room.doorLvl - 1]) : null;
     opt("door", k ? "Прокачати двері" : "Максимальний рівень",
       `${Math.ceil(room.doorHp)} / ${mx} HP${k ? ` → ${nextHp} і повний ремонт` : ""}`,
-      k || "MAX", () => g.upgradeDoor());
+      k || "MAX", () => g.upgradeDoor(), "", "Прокачати");
     const full = room.doorHp >= mx;
     opt("table", "Підлатати", `+${Math.round(C.REPAIR_FRACTION * 100)}% HP` + (cdLeft ? ` · ⏳ ${cdLeft} с` : ""),
-      full ? "цілі" : cdLeft ? `⏳ ${cdLeft} с` : { coins: g.priceRepair(room), energy: 0 }, () => g.repairDoor());
+      full ? "цілі" : cdLeft ? `⏳ ${cdLeft} с` : { coins: g.priceRepair(room), energy: 0 }, () => g.repairDoor(), "", "Лагодити");
     const fr = g.armor(room);
     if (fr > 0) body.insertAdjacentHTML("beforeend", `<p class="tiny">❄️ Двері заморожені: −${Math.round(fr * 100)}% шкоди</p>`);
     return;
@@ -185,7 +206,7 @@ function renderCell(force) {
     const mult = room.passive.income_mult ?? 1;
     const next = k ? ` → ${+(C.BED_INCOME[room.bed] * mult).toFixed(1)}` : "";
     opt(`bed_${Math.min(4, Math.ceil(room.bed / 2))}`, k ? "Прокачати ліжко" : "Максимальний рівень",
-      `Дохід ${+g.bedIncome(room).toFixed(1)} 🪙/с${next}`, k || "MAX", () => g.upgradeBed());
+      `Дохід ${+g.bedIncome(room).toFixed(1)} 🪙/с${next}`, k || "MAX", () => g.upgradeBed(), "", "Прокачати");
     return;
   }
   if (!cell) {
@@ -217,11 +238,12 @@ function renderCell(force) {
   if (B.cost.length > 1) {
     opt(spriteFor(cell), k ? `Прокачати до ${cell.lvl + 1}` : "Максимальний рівень",
       k ? `${statText(cell.type, cell.lvl)} → ${statText(cell.type, cell.lvl + 1)}` : statText(cell.type, cell.lvl),
-      k || "MAX", () => g.upgradeCell(selCell));
+      k || "MAX", () => g.upgradeCell(selCell), "", "Прокачати");
   } else {
     body.insertAdjacentHTML("beforeend", `<div class="cellinfo"><img class="px" src="${src(spriteFor(cell))}" alt=""><span>${B.desc}${statText(cell.type, 1) ? ". " + statText(cell.type, 1) : ""}</span></div>`);
   }
-  opt(spriteFor(cell), "Продати", "Звільнити клітинку", `+${Math.floor(cell.spent * C.SELL_REFUND)} ${CUR[B.currency]}`,
+  const armed = sellArmed.cell === selCell && performance.now() - sellArmed.t < 3000;
+  opt(spriteFor(cell), armed ? "Точно продати?" : "Продати", armed ? "Натисни ще раз" : "Звільнити клітинку", `+${Math.floor(cell.spent * C.SELL_REFUND)} ${CUR[B.currency]}`,
     () => g.sell(selCell), "sell");
 }
 
