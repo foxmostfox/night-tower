@@ -512,8 +512,12 @@ export class Game {
       r.coins += this.income(r) * dt;
       r.energy += this.energyIncome(r) * dt;
       if (r.domeUntil > this.time) r.hitFlash = 0;
-      const regen = this.doorRegen(r);
-      if (regen) r.doorHp = Math.min(this.doorMax(r), r.doorHp + this.doorMax(r) * regen * dt);
+      // двері потроху лагодяться самі, поки по них не б'ють (+ ремонтний стіл — завжди)
+      const g = this.ghost;
+      const underAttack = g.state === "attacking" && g.target === r;
+      const idle = !underAttack && this.time - (r.lastHitAt ?? -1e9) >= this.cfg.DOOR_IDLE_DELAY ? this.cfg.DOOR_IDLE_REGEN : 0;
+      const regen = this.doorRegen(r) + idle;
+      if (regen && r.doorHp < this.doorMax(r)) r.doorHp = Math.min(this.doorMax(r), r.doorHp + this.doorMax(r) * regen * dt);
       if (r.hitFlash > 0) r.hitFlash -= dt;
     }
   }
@@ -628,7 +632,7 @@ export class Game {
     }
     const dmg = this.time < room.domeUntil ? 0 : this.ghostDamage() * (1 - this.armor(room)) * dt;
     room.doorHp -= dmg;
-    if (dmg) room.hitFlash = 0.15;
+    if (dmg) { room.hitFlash = 0.15; room.lastHitAt = this.time; }
     if (this.has(room, "mirror")) g.hp -= dmg * B.mirror.reflect;       // дзеркало повертає шкоду
     if (this.checkGhostDead()) return;
     if (g.kind.ability === "vampire") g.hp = Math.min(this.ghostMaxHp(), g.hp + dmg * g.kind.lifesteal);

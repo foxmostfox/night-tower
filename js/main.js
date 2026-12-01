@@ -228,7 +228,11 @@ function renderCell(force) {
       const lim = B.max != null ? ` (${n}/${B.max})` : n ? ` (є ${n})` : "";
       const st = statText(type, 1);
       opt(spriteOf(type), B.name + lim, B.desc + (st ? `. ${st}` : ""),
-        full ? "ліміт" : g.costBuild(room, type), () => g.build(selCell, type));
+        full ? "ліміт" : g.costBuild(room, type), () => {
+          const r = g.build(selCell, type);
+          if (r.ok) closeCell();          // купив — меню закривається (прокачка — окремим тапом по будівлі)
+          return r;
+        });
     }
     return;
   }
