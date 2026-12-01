@@ -567,7 +567,7 @@ export class Game {
     const g = this.ghost;
     const alive = this.rooms.filter(r => r.alive);
     if (!alive.length) { g.state = "idle"; g.target = null; return; }
-    const w = alive.map(r => (r === this.playerRoom ? this.cfg.GHOST_PLAYER_BIAS : 1) / (this.threat(r) + 30) ** 2);
+    const w = alive.map(r => (r === this.playerRoom ? this.cfg.GHOST_PLAYER_BIAS : 1) / (this.threat(r) + 30) ** this.cfg.GHOST_TARGET_POWER);
     let x = this.rand() * w.reduce((a, b) => a + b, 0);
     let room = alive[alive.length - 1];
     for (let i = 0; i < alive.length; i++) { x -= w[i]; if (x <= 0) { room = alive[i]; break; } }
