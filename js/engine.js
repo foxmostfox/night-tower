@@ -18,6 +18,18 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const inRect = (r, p, pad = 0) =>
   p.x - pad >= r.x && p.x + pad <= r.x + r.w && p.y - pad >= r.y && p.y + pad <= r.y + r.h;
 
+/** Склеює бонуси: *_mult множаться, решта додається. (персонаж + древо технологій) */
+export function mergePerks(...list) {
+  const out = {};
+  for (const p of list) {
+    for (const [k, v] of Object.entries(p || {})) {
+      if (k.endsWith("_mult")) out[k] = (out[k] ?? 1) * v;
+      else out[k] = (out[k] ?? 0) + v;
+    }
+  }
+  return out;
+}
+
 export class Result {
   constructor(ok, msg) { this.ok = ok; this.msg = msg; }
 }
@@ -80,12 +92,17 @@ export function buildMap(masks, cfg, leftCount, rightShift = 0) {
 
 // ---------- гра ----------
 export class Game {
-  constructor({ mode = "survival", runner = "myshko", ghost = null, seed = Date.now(), cfg = DEFAULT } = {}) {
+  // night — номер ночі 1..7 (для «Виживання»); perks — бонуси з древа технологій
+  constructor({ mode = "survival", night = 1, runner = "myshko", ghost = null, perks = {}, seed = Date.now(), cfg = DEFAULT } = {}) {
     const c = (this.cfg = cfg);
     if (!["survival", "endless"].includes(mode)) throw new Error("mode: survival або endless");
     this.mode = mode;
+    this.nightNo = mode === "survival" ? Math.max(1, Math.min(c.NIGHTS.length, night)) : 0;
+    this.nightCfg = mode === "survival" ? c.NIGHTS[this.nightNo - 1]
+      : { seconds: Infinity, ghost_hp: 1, ghost_dmg: 1, reward: 0 };
     this.runnerId = runner;
     this.runner = c.RUNNERS[runner];
+    this.perks = mergePerks(this.runner.passive, perks);     // усі бонуси гравця разом
     this.rand = makeRng(seed);
 
     const n = this.randInt(c.ROOMS_MIN, c.ROOMS_MAX);
@@ -114,7 +131,7 @@ export class Game {
 
     // гравець у холі
     const hall = this.map.hall;
-    const passive = this.runner.passive;
+    const passive = this.perks;
     this.player = {
       kind: "player", sprite: "runner_" + runner, x: this.map.cx, y: hall.y + hall.h * 0.6,
       r: c.PLAYER_RADIUS, speed: c.PLAYER_SPEED * (passive.speed_mult || 1), room: null,
@@ -177,7 +194,7 @@ export class Game {
   oreIncome(room) {
     let s = 0;
     for (const cell of room.cells) if (cell && this.cfg.BUILDINGS[cell.type].coins) s += this.cfg.BUILDINGS[cell.type].coins[0];
-    return s;
+    return s * (room.passive.ore_mult ?? 1);
   }
   income(room) { return this.bedIncome(room) + this.oreIncome(room); }   // монет/с (ліжко + руди)
   doorMax(room) {
@@ -186,7 +203,7 @@ export class Game {
   }
   doorRegen(room) { return this.sumCells(room, "table", "regen"); }
   armor(room) { return Math.min(this.cfg.FREEZE_MAX_REDUCE, this.sumCells(room, "freezer", "reduce")); }
-  energyIncome(room) { return this.sumCells(room, "solar", "energy"); }
+  energyIncome(room) { return this.sumCells(room, "solar", "energy") * (room.passive.solar_mult ?? 1); }
   turretDps(room) {
     const g = this.ghost;
     const siren = this.has(room, "siren") && g?.state === "attacking" && g.target === room
@@ -201,11 +218,12 @@ export class Game {
   }
   ghostMaxHp() {
     const c = this.cfg, g = this.ghost;
-    return c.GHOST_HP_BASE * (1 + c.GHOST_HP_GROWTH) ** (g.level - 1) * (g.kind.hp_mult ?? 1);
+    return c.GHOST_HP_BASE * (1 + c.GHOST_HP_GROWTH) ** (g.level - 1) * (g.kind.hp_mult ?? 1) *
+      this.nightCfg.ghost_hp * (this.perks.ghost_hp_mult ?? 1);
   }
   ghostDamage() {
     const c = this.cfg;
-    return c.GHOST_DMG_BASE * (1 + c.GHOST_DMG_GROWTH) ** (this.ghost.level - 1);
+    return c.GHOST_DMG_BASE * (1 + c.GHOST_DMG_GROWTH) ** (this.ghost.level - 1) * this.nightCfg.ghost_dmg;
   }
   ghostSpeed() { return this.cfg.GHOST_SPEED * (this.ghost.kind.speed_mult ?? 1); }
 
@@ -398,8 +416,9 @@ export class Game {
     who.x = bed.cx;                       // лягає на ліжко
     who.y = bed.cy;
     if (who.kind === "player") {
-      room.passive = { ...this.runner.passive };
+      room.passive = { ...this.perks };
       room.coins = c.START_COINS + (room.passive.start_coins ?? 0);
+      room.energy = room.passive.start_energy ?? 0;
       this.playerRoom = room;
       this.event("🚪 Ти сховався! Тицяй на клітинки, ліжко чи двері");
     } else {
@@ -482,7 +501,7 @@ export class Game {
     for (const r of this.rooms) if (r.alive && r.owner.kind === "bot") this.botTurn(r, r.owner);
     if (this.autopilot && this.playerRoom?.alive) this.botTurn(this.playerRoom, this.autopilot);
 
-    if (this.mode === "survival" && this.night >= c.SURVIVAL_SECONDS) {
+    if (this.mode === "survival" && this.night >= this.nightCfg.seconds) {
       this.result = "win";
       this.event("🌅 Світанок! Привид розчинився.");
       this.finish();
@@ -737,13 +756,12 @@ export class Game {
 
   // ================= кінець =================
   finish() {
+    // кристали за «Виживання» рахує meta.js (перше чи повторне проходження ночі);
+    // тут — лише «Нескінченний»: 1 💎 за хвилину + за кожного розвіяного привида
     const c = this.cfg;
     this.phase = "over";
-    let s = Math.floor(this.night / c.CRYSTALS_PER_SECONDS);
-    if (this.night > 0) s += this.ghost.level * c.CRYSTALS_PER_GHOST_LEVEL;
-    s += this.kills * c.CRYSTALS_PER_KILL;
-    if (this.result === "win") s += c.CRYSTALS_WIN_BONUS;
-    this.crystals = s;
+    this.crystals = this.mode === "endless"
+      ? Math.floor(this.night / c.ENDLESS_SECONDS_PER_CRYSTAL) + this.kills * c.ENDLESS_CRYSTALS_PER_KILL : 0;
   }
 
   score() { return Math.floor(this.night) + this.ghost.level * 30 + this.kills * 200; }

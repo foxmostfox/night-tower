@@ -128,3 +128,37 @@ img.px { image-rendering: pixelated; image-rendering: crisp-edges; }
   padding: 7px 4px; font-size: 13px; font-weight: 600; }
 .tabs button.on { color: var(--text); border-color: var(--btn-on); background: #3a2f78; }
 .opt .price { text-align: right; line-height: 1.25; }
+
+/* ---- головне меню й підменю ---- */
+.wallet { align-self: center; background: rgba(0,0,0,0.35); border: 2px solid #4fd8ff55; color: #bdf0ff;
+  border-radius: 20px; padding: 6px 16px; font-size: 20px; font-weight: 800; }
+.wallet.small { font-size: 14px; padding: 4px 10px; border-width: 1px; }
+.opt.hero { cursor: pointer; }
+.opt.hero img.px { width: 56px; height: 56px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.topbar b { font-size: 18px; }
+.screen .topbar button.back { background: var(--btn); padding: 8px 12px; font-size: 14px; }
+.card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-bottom: 8px; }
+.screen button.card { padding: 12px; }
+.card .big-ico, .node .big-ico { font-size: 28px; width: 36px; text-align: center; flex: none; }
+.card .txt, .node .txt { flex: 1; color: var(--muted); font-size: 13px; }
+.card .txt b, .node .txt b { color: var(--text); font-size: 16px; }
+.card .reward { color: #bdf0ff; font-weight: 800; display: flex; flex-direction: column; align-items: flex-end; }
+.card .reward small { color: var(--muted); font-weight: 400; font-size: 11px; }
+.card.locked { opacity: .5; }
+.card.done { border-color: #2fa35a66; }
+.opt.chosen { outline: 2px solid var(--btn-on); }
+.tree-title { font-weight: 800; font-size: 17px; margin: 10px 0 6px; }
+.tree-title small { color: var(--muted); font-weight: 400; }
+.node { display: flex; align-items: center; gap: 10px; background: var(--btn); border-radius: 12px; padding: 8px 8px 8px 10px;
+  margin-bottom: 6px; position: relative; }
+.node + .node::before { content: ""; position: absolute; left: 27px; top: -8px; width: 3px; height: 8px; background: #5a45c9; }
+.node.got { background: #1f3a2c; }
+.node.locked { opacity: .5; }
+.node .mark { font-size: 20px; padding: 0 8px; }
+.node button.buy, .opt button.buy { flex: none; min-width: 84px; border: 0; border-radius: 10px; padding: 7px 8px;
+  background: #2fa35a; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-weight: 700; box-shadow: 0 3px 0 #1d6e3b; }
+.node button.buy:disabled { background: #4a4560; color: #b9b3d4; box-shadow: 0 3px 0 #2e2a40; }
+.node button.buy .cost { font-size: 11px; }
+#endStats .gain { color: #bdf0ff; font-size: 18px; }

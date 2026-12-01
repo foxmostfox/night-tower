@@ -11,7 +11,7 @@ export const CONFIG = {
   // ---------- Загальне ----------
   SPAWN_SECONDS: 30,        // скільки часу бігати холом і обирати кімнату
   SPAWN_ALL_IN_SECONDS: 3,  // якщо всі вже сховались — відлік скорочується до цього
-  SURVIVAL_SECONDS: 600,    // «Виживання»: тривалість ночі (10 хв)
+  // тривалість кожної ночі — у NIGHTS нижче
   START_COINS: 30,
 
   ROOMS_MIN: 6,
@@ -180,24 +180,57 @@ export const CONFIG = {
   GHOST_RESPAWN_SECONDS: 20,  // «Нескінченний»: воскресає через 20 с…
   GHOST_RESPAWN_LEVELS: 2,    // …на 2 рівні сильнішим
 
-  // ---------- Кристали 💎 (купують втікачів) ----------
-  CRYSTALS_PER_SECONDS: 20, // 1 кристал за кожні 20 с ночі
-  CRYSTALS_PER_GHOST_LEVEL: 1,
-  CRYSTALS_WIN_BONUS: 25,
-  CRYSTALS_PER_KILL: 10,
+  // ---------- 7 ночей ----------
+  // seconds — тривалість; ghost_hp / ghost_dmg — у скільки разів привид сильніший за звичайного;
+  // reward — кристали 💎 за ПЕРШЕ проходження (повторне — вдвічі менше, з округленням угору)
+  NIGHTS: [
+    { seconds: 360, ghost_hp: 0.7,  ghost_dmg: 0.7,  reward: 5 },
+    { seconds: 420, ghost_hp: 0.85, ghost_dmg: 0.85, reward: 8 },
+    { seconds: 480, ghost_hp: 1.05, ghost_dmg: 1.05, reward: 12 },
+    { seconds: 540, ghost_hp: 1.35, ghost_dmg: 1.25, reward: 18 },
+    { seconds: 600, ghost_hp: 1.7,  ghost_dmg: 1.5,  reward: 25 },
+    { seconds: 600, ghost_hp: 2.2,  ghost_dmg: 1.8,  reward: 35 },
+    { seconds: 600, ghost_hp: 2.9,  ghost_dmg: 2.2,  reward: 50 },
+  ],
+  REPEAT_REWARD_DIV: 2,        // повторне проходження — у 2 рази менше кристалів
+  ENDLESS_UNLOCK_AFTER: 3,     // «Нескінченний» відкривається після 3-ї ночі
+  ENDLESS_SECONDS_PER_CRYSTAL: 60,   // у «Нескінченному» — 1 💎 за кожну хвилину
+  ENDLESS_CRYSTALS_PER_KILL: 5,
 
-  // ---------- Втікачі ---------- (price — у кристалах 💎, 0 = є одразу)
+  // ---------- Втікачі ---------- (price — у кристалах 💎, купуються назавжди; 0 = є одразу)
   RUNNERS: {
     myshko: { emoji: "🐭", name: "Мишко",   price: 0,  desc: "Ліжко дає +15% монет",
               passive: { income_mult: 1.15 } },
-    gvynt:  { emoji: "🔧", name: "Гвинт",   price: 25, desc: "Ремонт удвічі дешевший і швидший",
+    gvynt:  { emoji: "🔧", name: "Гвинт",   price: 10, desc: "Ремонт удвічі дешевший і швидший",
               passive: { repair_cost_mult: 0.5, repair_cooldown_mult: 0.5 } },
-    sova:   { emoji: "🦉", name: "Сова",    price: 40, desc: "Турелі б'ють на 20% сильніше",
+    sova:   { emoji: "🦉", name: "Сова",    price: 18, desc: "Турелі б'ють на 20% сильніше",
               passive: { turret_mult: 1.2 } },
-    kremin: { emoji: "🪨", name: "Кремінь", price: 60, desc: "Двері мають +25% HP",
+    kremin: { emoji: "🪨", name: "Кремінь", price: 25, desc: "Двері мають +25% HP",
               passive: { door_hp_mult: 1.25 } },
-    shepit: { emoji: "🍀", name: "Шепіт",   price: 90, desc: "Бігає на 25% швидше, +80 монет на старті",
-              passive: { start_coins: 80, speed_mult: 1.25 } },
+    mainer: { emoji: "⛏️", name: "Майнер",  price: 35, desc: "Руди дають +50% монет, панелі +25% енергії",
+              passive: { ore_mult: 1.5, solar_mult: 1.25 } },
+    shepit: { emoji: "🍀", name: "Шепіт",   price: 45, desc: "Бігає на 25% швидше, +40 монет і +16 ⚡ на старті",
+              passive: { start_coins: 40, start_energy: 16, speed_mult: 1.25 } },
+  },
+
+  // ---------- Древо технологій ---------- (купується за 💎 назавжди, вузли — по черзі)
+  // perk: *_mult — множник, решта — додається. Діє в КОЖНІЙ грі.
+  TECH: {
+    small: { name: "🌱 Мале древо", nodes: [
+      { emoji: "🪙", name: "Запаси",       cost: 3,  desc: "+20 монет на старті",        perk: { start_coins: 20 } },
+      { emoji: "🚪", name: "Міцні петлі",  cost: 5,  desc: "Двері +5% HP",               perk: { door_hp_mult: 1.05 } },
+      { emoji: "👟", name: "Швидкі ноги",  cost: 8,  desc: "Бігаєш на 10% швидше",       perk: { speed_mult: 1.1 } },
+      { emoji: "🎯", name: "Гострі кулі",  cost: 12, desc: "Турелі +5% шкоди",           perk: { turret_mult: 1.05 } },
+    ] },
+    big: { name: "🌳 Велике древо", nodes: [
+      { emoji: "🔋", name: "Батарея",          cost: 10, desc: "+32 ⚡ на старті",                 perk: { start_energy: 32 } },
+      { emoji: "🔨", name: "Майстер ремонту",  cost: 15, desc: "Ремонт перезаряджається на 30% швидше", perk: { repair_cooldown_mult: 0.7 } },
+      { emoji: "🛏️", name: "Перина",           cost: 20, desc: "Ліжко +10% монет",                 perk: { income_mult: 1.1 } },
+      { emoji: "☀️", name: "Сонячний вік",     cost: 25, desc: "Сонячні панелі +25% енергії",      perk: { solar_mult: 1.25 } },
+      { emoji: "🛡️", name: "Броньовані двері", cost: 30, desc: "Двері +10% HP",                    perk: { door_hp_mult: 1.1 } },
+      { emoji: "🔭", name: "Снайпер",          cost: 40, desc: "Турелі +10% шкоди",                perk: { turret_mult: 1.1 } },
+      { emoji: "🌅", name: "Ранкове сонце",    cost: 50, desc: "Привид має на 5% менше HP",        perk: { ghost_hp_mult: 0.95 } },
+    ] },
   },
 
   // ---------- Привиди ---------- (гравець НЕ обирає: щоночі випадковий)

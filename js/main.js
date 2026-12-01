@@ -2,6 +2,7 @@
 import { CONFIG as C } from "./config.js";
 import { Game, inRect } from "./engine.js";
 import { ASSET_NAMES } from "./assets.js";
+import * as M from "./meta.js";
 
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -34,59 +35,144 @@ function loadAssets() {
 }
 const src = name => `assets/${name}.png`;
 
-// ---- що в гравця є (бот передає це в адресі: ?owned=myshko,sova&crystals=12) ----
-const params = new URLSearchParams(location.search);
-const owned = params.get("owned") ? new Set(params.get("owned").split(",")) : new Set(Object.keys(C.RUNNERS));
-for (const [id, r] of Object.entries(C.RUNNERS)) if (r.price === 0) owned.add(id);
-const crystalsHave = params.get("crystals");
+// ================= збереження (кристали, персонажі, древо, ночі) =================
+// У Telegram — хмарне сховище Telegram (прив'язане до твого акаунта, не губиться),
+// у звичайному браузері — пам'ять браузера.
+const SAVE_KEY = "nt_save_v1";
+const cloud = tg?.CloudStorage && tg.isVersionAtLeast?.("6.9") && inTelegram ? tg.CloudStorage : null;
+let save = M.newSave();
+function readLocal() {
+  try { return M.normalize(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch { return M.newSave(); }
+}
+function loadSave() {
+  return new Promise(resolve => {
+    if (!cloud) return resolve(readLocal());
+    let done = false;
+    const finish = v => { if (!done) { done = true; resolve(v); } };
+    setTimeout(() => finish(readLocal()), 4000);          // хмара не відповіла — беремо з пам'яті
+    try {
+      cloud.getItem(SAVE_KEY, (err, v) => {
+        if (err || !v) return finish(readLocal());
+        try { finish(M.normalize(JSON.parse(v))); } catch { finish(readLocal()); }
+      });
+    } catch { finish(readLocal()); }
+  });
+}
+function storeSave() {
+  const txt = JSON.stringify(save);
+  try { localStorage.setItem(SAVE_KEY, txt); } catch {}
+  try { cloud?.setItem(SAVE_KEY, txt, () => {}); } catch {}
+}
 
 // ================= меню =================
-let mode = "survival";
-let runner = [...owned][0] || "myshko";
-
-function buildMenu() {
-  $("crystalsHave").textContent = crystalsHave != null ? `· у тебе ${crystalsHave} 💎` : "";
-  const box = $("runners");
-  box.innerHTML = "";
-  for (const [id, r] of Object.entries(C.RUNNERS)) {
-    const b = document.createElement("button");
-    const has = owned.has(id);
-    b.className = "runner" + (id === runner ? " on" : "") + (has ? "" : " locked");
-    b.innerHTML = `<img class="px" src="${src("runner_" + id)}" alt=""><span class="txt"><b>${r.name}</b><br>${r.desc}</span>` +
-      (has ? "" : `<span>🔒 ${r.price}💎</span>`);
-    b.onclick = () => {
-      if (!has) { toast(`🔒 ${r.name} купується в боті за ${r.price} 💎`); return; }
-      runner = id;
-      buildMenu();
-    };
-    box.appendChild(b);
-  }
-}
-document.querySelectorAll("#modes button").forEach(b => {
-  b.onclick = () => {
-    mode = b.dataset.mode;
-    document.querySelectorAll("#modes button").forEach(x => x.classList.toggle("on", x === b));
-  };
-});
-$("playBtn").onclick = () => startGame();
-$("againBtn").onclick = () => startGame();
-$("menuBtn").onclick = () => { show("menu"); game = null; };
-
+const SCREENS = ["loading", "menu", "nights", "runnersScr", "treeScr", "end"];
 function show(which) {
-  $("loading").classList.toggle("hidden", which !== "loading");
-  $("menu").classList.toggle("hidden", which !== "menu");
-  $("end").classList.toggle("hidden", which !== "end");
+  for (const id of SCREENS) $(id).classList.toggle("hidden", which !== id);
   $("hud").classList.toggle("hidden", which !== "game");
   $("panel").classList.toggle("hidden", which !== "game");
+  document.querySelectorAll(".cr").forEach(el => { el.textContent = save.crystals; });
   closeCell();
+}
+document.querySelectorAll(".back").forEach(b => { b.onclick = () => { haptic("light"); openMenu(); }; });
+
+function openMenu() {
+  game = null;
+  const r = C.RUNNERS[save.runner];
+  $("heroCard").innerHTML = `<img class="px" src="${src("runner_" + save.runner)}" alt=""><span class="txt"><b>${r.name}</b><br>${r.desc}</span>`;
+  const done = save.cleared.length;
+  $("progress").textContent = `Пройдено ночей: ${done} з ${C.NIGHTS.length}`;
+  show("menu");
+}
+$("toNights").onclick = () => { haptic("light"); renderNights(); show("nights"); };
+$("toRunners").onclick = () => { haptic("light"); renderRunners(); show("runnersScr"); };
+$("toTree").onclick = () => { haptic("light"); renderTree(); show("treeScr"); };
+$("heroCard").onclick = () => $("toRunners").onclick();
+
+function renderNights() {
+  const box = $("nightList");
+  box.innerHTML = "";
+  C.NIGHTS.forEach((N, i) => {
+    const n = i + 1, open = M.nightUnlocked(save, n), cleared = save.cleared.includes(n);
+    const b = document.createElement("button");
+    b.className = "card" + (open ? "" : " locked") + (cleared ? " done" : "");
+    const reward = M.nightReward(save, n);
+    b.innerHTML = `<span class="big-ico">${cleared ? "✅" : open ? "🌙" : "🔒"}</span>` +
+      `<span class="txt"><b>Ніч ${n}</b><br>${Math.round(N.seconds / 60)} хв · привид ×${N.ghost_hp}</span>` +
+      `<span class="reward">💎 ${reward}<small>${cleared ? "повтор" : "перше"}</small></span>`;
+    b.onclick = () => {
+      if (!open) { toast(`🔒 Спершу пройди ніч ${n - 1}`); haptic("soft"); return; }
+      startGame({ mode: "survival", night: n });
+    };
+    box.appendChild(b);
+  });
+  const open = M.endlessUnlocked(save);
+  const e = document.createElement("button");
+  e.className = "card" + (open ? "" : " locked");
+  e.innerHTML = `<span class="big-ico">${open ? "♾️" : "🔒"}</span><span class="txt"><b>Нескінченний</b><br>` +
+    (open ? `1 💎 за хвилину · рекорд ${save.bestEndless}` : `Відкриється після ночі ${C.ENDLESS_UNLOCK_AFTER}`) + `</span>`;
+  e.onclick = () => {
+    if (!open) { toast(`🔒 Спершу пройди ніч ${C.ENDLESS_UNLOCK_AFTER}`); haptic("soft"); return; }
+    startGame({ mode: "endless" });
+  };
+  box.appendChild(e);
+}
+
+function renderRunners() {
+  const box = $("runnerList");
+  box.innerHTML = "";
+  for (const [id, r] of Object.entries(C.RUNNERS)) {
+    const has = save.owned.includes(id), on = save.runner === id;
+    const row = document.createElement("div");
+    row.className = "opt" + (on ? " chosen" : "");
+    row.innerHTML = `<img class="px" src="${src("runner_" + id)}" alt=""><span class="txt"><b>${r.name}</b><br>${r.desc}</span>` +
+      `<button class="buy"><span class="lbl">${on ? "Обрано" : has ? "Обрати" : "Купити"}</span>` +
+      `<span class="cost">${has ? "" : r.price + " 💎"}</span></button>`;
+    const b = row.querySelector("button");
+    b.disabled = on || (!has && save.crystals < r.price);
+    b.onclick = () => {
+      if (has) { save.runner = id; haptic("light"); }
+      else { const res = M.buyRunner(save, id); toast(res.msg); haptic(res.ok ? "heavy" : "soft"); }
+      storeSave(); renderRunners(); show("runnersScr");
+    };
+    box.appendChild(row);
+  }
+}
+
+function renderTree() {
+  const box = $("treeList");
+  box.innerHTML = "";
+  for (const [t, tree] of Object.entries(C.TECH)) {
+    const have = save.tree[t];
+    box.insertAdjacentHTML("beforeend", `<div class="tree-title">${tree.name} <small>${have}/${tree.nodes.length}</small></div>`);
+    tree.nodes.forEach((node, i) => {
+      const row = document.createElement("div");
+      const state = i < have ? "got" : i === have ? "next" : "locked";
+      row.className = "node " + state;
+      row.innerHTML = `<span class="big-ico">${node.emoji}</span><span class="txt"><b>${node.name}</b><br>${node.desc}</span>` +
+        (state === "got" ? `<span class="mark">✅</span>` : state === "locked" ? `<span class="mark">🔒</span>` :
+          `<button class="buy"><span class="lbl">Відкрити</span><span class="cost">${node.cost} 💎</span></button>`);
+      const b = row.querySelector("button");
+      if (b) {
+        b.disabled = save.crystals < node.cost;
+        b.onclick = () => {
+          const res = M.buyNode(save, t);
+          toast(res.msg); haptic(res.ok ? "heavy" : "soft");
+          storeSave(); renderTree(); show("treeScr");
+        };
+      }
+      box.appendChild(row);
+    });
+  }
 }
 
 // ================= гра =================
 let game = null;
 let resultShown = false;
 
-function startGame() {
-  game = new Game({ mode, runner, seed: (Math.random() * 2 ** 31) | 0 });
+let lastStart = null;
+function startGame(opts) {
+  lastStart = opts;
+  game = new Game({ ...opts, runner: save.runner, perks: M.perksFor(save), seed: (Math.random() * 2 ** 31) | 0 });
   window.nightTower = game;          // для перевірки з консолі
   resultShown = false;
   $("toasts").innerHTML = "";
@@ -94,6 +180,9 @@ function startGame() {
   cam.init = false;
   cam.manual = false;
 }
+$("againBtn").onclick = () => startGame(lastStart);
+$("nextBtn").onclick = () => startGame({ mode: "survival", night: lastStart.night + 1 });
+$("menuBtn").onclick = () => openMenu();
 
 // ================= клітинки бази =================
 let selCell = -1;
@@ -291,7 +380,7 @@ function refreshHud() {
     $("ghostInfo").textContent = `Цієї ночі: ${gh.kind.emoji} ${gh.kind.name}`;
   } else {
     $("timer").textContent = g.mode === "survival"
-      ? `🌙 До світанку ${fmt(Math.max(0, C.SURVIVAL_SECONDS - g.night))}`
+      ? `🌙 Ніч ${g.nightNo} · до світанку ${fmt(Math.max(0, g.nightCfg.seconds - g.night))}`
       : `♾️ ${fmt(g.night)} · ${g.score()} очок`;
     const st = { moving: "летить", attacking: "ламає двері", retreat: "тікає", healing: "лікується",
                  dead: "розвіяний", idle: "блукає", hidden: "" }[gh.state];
@@ -304,30 +393,29 @@ function refreshHud() {
 
 function showEnd() {
   const g = game;
-  const title = { win: "🌅 Перемога!", lose: "☠️ Тебе дістали…", quit: "🚪 Гру завершено" }[g.result];
+  const res = M.applyResult(save, g);       // кристали й пройдені ночі — одразу в збереження
+  storeSave();
+  const title = { win: g.mode === "survival" ? `🌅 Ніч ${g.nightNo} пройдено!` : "🌅 Перемога!",
+                  lose: "☠️ Тебе дістали…", quit: "🚪 Гру завершено" }[g.result];
   $("endTitle").textContent = title;
   const lines = [];
   if (g.reason) lines.push(g.reason);
-  lines.push(`⏱ Ніч: ${fmt(g.night)}`);
+  lines.push(`⏱ Протримався: ${fmt(g.night)}`);
   lines.push(`${g.ghost.kind.emoji} ${g.ghost.kind.name}, рівень ${g.ghost.level}`);
   if (g.kills) lines.push(`✨ Розвіяно: ${g.kills}`);
-  if (g.mode === "endless") lines.push(`🏆 Очки: ${g.score()}`);
+  if (g.mode === "endless") lines.push(`🏆 Очки: ${g.score()} · рекорд ${save.bestEndless}`);
   lines.push(`🧑‍🤝‍🧑 Ботів вижило: ${g.botsAlive()}`);
-  lines.push(`💎 Кристали: +${g.crystals}`);
+  lines.push(`<b class="gain">💎 +${res.crystals}</b>` + (g.mode === "survival" && g.result === "win"
+    ? (res.first ? " — перше проходження!" : " — повтор (вдвічі менше)") : "") + ` · усього ${save.crystals}`);
+  if (g.mode === "survival" && g.result === "win" && g.nightNo === C.ENDLESS_UNLOCK_AFTER && res.first)
+    lines.push("♾️ Відкрито «Нескінченний» режим!");
   $("endStats").innerHTML = lines.join("<br>");
-  $("sendBtn").classList.toggle("hidden", !inTelegram);
+  const hasNext = g.mode === "survival" && g.result === "win" && g.nightNo < C.NIGHTS.length;
+  $("nextBtn").classList.toggle("hidden", !hasNext);
+  if (hasNext) $("nextBtn").textContent = `▶️ Ніч ${g.nightNo + 1}`;
   show("end");
   haptic(g.result === "win" ? "heavy" : "rigid");
 }
-
-// Надіслати результат у бот (Telegram закриє гру, а бот збереже кристали)
-$("sendBtn").onclick = () => {
-  const g = game;
-  tg.sendData(JSON.stringify({
-    v: 1, mode: g.mode, runner: g.runnerId, ghost: g.ghost.id, result: g.result,
-    night: Math.floor(g.night), level: g.ghost.level, kills: g.kills, crystals: g.crystals, score: g.score(),
-  }));
-};
 
 // ================= керування =================
 const keys = new Set();
@@ -713,8 +801,7 @@ function frame(t) {
 }
 
 show("loading");
-loadAssets().then(() => {
-  buildMenu();
-  show("menu");
+Promise.all([loadAssets(), loadSave().then(v => { save = v; })]).then(() => {
+  openMenu();
   requestAnimationFrame(frame);
 });

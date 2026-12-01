@@ -39,26 +39,46 @@
     </div>
   </div>
 
-  <!-- меню -->
+  <!-- головне меню -->
   <div id="menu" class="screen hidden">
     <h1>🏰 Нічна вежа</h1>
-    <p class="sub">Сховайся в кімнаті й протримайся до світанку</p>
-    <div class="label">Режим</div>
-    <div id="modes" class="seg">
-      <button data-mode="survival" class="on">🌅 Виживання</button>
-      <button data-mode="endless">♾️ Нескінченний</button>
+    <div class="wallet">💎 <span class="cr">0</span></div>
+    <button id="heroCard" class="opt hero"></button>
+    <button id="toNights" class="big">🌙 Грати</button>
+    <p id="progress" class="sub"></p>
+    <div class="seg">
+      <button id="toRunners">🧑 Персонажі</button>
+      <button id="toTree">🌳 Древо</button>
     </div>
-    <div class="label">Втікач <span id="crystalsHave"></span></div>
-    <div id="runners"></div>
-    <button id="playBtn" class="big">▶️ Грати</button>
-    <p class="tiny">👻 Привида обирає ніч — щоразу випадковий</p>
+    <p class="tiny">👻 Привида обирає ніч — щоразу випадковий. Кристали зберігаються в Telegram.</p>
+  </div>
+
+  <!-- вибір ночі -->
+  <div id="nights" class="screen hidden">
+    <div class="topbar"><button class="back">← Меню</button><b>Ночі</b><span class="wallet small">💎 <span class="cr">0</span></span></div>
+    <p class="sub">Повторне проходження дає вдвічі менше 💎</p>
+    <div id="nightList"></div>
+  </div>
+
+  <!-- персонажі -->
+  <div id="runnersScr" class="screen hidden">
+    <div class="topbar"><button class="back">← Меню</button><b>Персонажі</b><span class="wallet small">💎 <span class="cr">0</span></span></div>
+    <p class="sub">Купуєш один раз — твій назавжди</p>
+    <div id="runnerList"></div>
+  </div>
+
+  <!-- древо технологій -->
+  <div id="treeScr" class="screen hidden">
+    <div class="topbar"><button class="back">← Меню</button><b>Древо технологій</b><span class="wallet small">💎 <span class="cr">0</span></span></div>
+    <p class="sub">Вузли відкриваються по черзі й діють у кожній грі</p>
+    <div id="treeList"></div>
   </div>
 
   <!-- кінець гри -->
   <div id="end" class="screen hidden">
     <h1 id="endTitle"></h1>
     <div id="endStats"></div>
-    <button id="sendBtn" class="big hidden">💎 Забрати кристали</button>
+    <button id="nextBtn" class="big hidden">▶️ Далі</button>
     <button id="againBtn" class="big">🔁 Ще раз</button>
     <button id="menuBtn">🏠 Меню</button>
   </div>
