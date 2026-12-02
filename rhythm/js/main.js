@@ -71,6 +71,7 @@ function renderMenu() {
   $("muteBtn").textContent = Music.isMuted() ? "🔇" : "🔊";
 }
 $("muteBtn").onclick = () => { Music.setMuted(!Music.isMuted()); renderMenu(); };
+$("hubBtn").onclick = () => { Music.stop(); location.href = "../hub/" + location.search; };   // меню «Бомбосховища»
 
 // ================= гра =================
 let run = null;   // { level, idx, s, practice, attempt, checkpoints, deadT, jumpsBase, paused, finished }
@@ -294,7 +295,7 @@ function drawPlayer(s, camX, dt) {
   const cx = sx(s.x + 0.5, camX), cy = sy(s.y + 0.5);
   if (s.mode === "cube") {
     if (s.onGround) rot += (Math.round(rot / (Math.PI / 2)) * (Math.PI / 2) - rot) * Math.min(1, dt * 25);
-    else rot += dt * 7.5 * s.g;
+    else rot += dt * (Math.PI * W.G / (2 * W.JUMP_V)) * s.g;   // пів оберту за один стрибок
   } else rot = 0;
   // слід
   trail.push({ x: s.x + 0.1, y: s.y + 0.5 }); if (trail.length > 16) trail.shift();
