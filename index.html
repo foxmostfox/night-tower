@@ -58,6 +58,7 @@
       <button id="toRunners">🧑 Персонажі</button>
       <button id="toTree">🌳 Древо</button>
     </div>
+    <button id="toStats">📊 Статистика</button>
     <p class="tiny">👻 Привида обирає ніч — щоразу випадковий. Кристали зберігаються в Telegram.</p>
     <p id="offline" class="tiny hidden">📴 Немає інтернету — граєш офлайн. Прогрес збережеться на телефоні.</p>
   </div>
@@ -84,12 +85,19 @@
   </div>
 
   <!-- кінець гри -->
+  <div id="statsScr" class="screen hidden">
+    <div class="topbar"><button class="back">← Меню</button><b>📊 Статистика</b><span></span></div>
+    <div id="statsBody"></div>
+  </div>
+
   <div id="end" class="screen hidden">
     <h1 id="endTitle"></h1>
     <div id="endStats"></div>
     <button id="nextBtn" class="big hidden">▶️ Далі</button>
     <button id="againBtn" class="big">🔁 Ще раз</button>
     <button id="menuBtn">🏠 Меню</button>
+    <button id="sendBtn" class="hidden">🏆 Записати в рейтинг бота</button>
+    <p id="sendHint" class="tiny hidden">Гра закриється, а бот напише твій результат. Рейтинг — команда /top</p>
   </div>
 
   <script type="module" src="js/main.js"></script>

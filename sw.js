@@ -1,9 +1,14 @@
 // «Запам'ятовувач» гри (service worker): коли інтернет є — зберігає всі файли гри на телефоні,
 // коли інтернету нема — віддає їх із пам'яті. Тож гра відкривається й без інтернету.
 // Нову версію гри він теж підхоплює: спершу пробує інтернет, а з пам'яті бере лише якщо інтернету нема.
-const CACHE = "night-tower-v1";
+const CACHE = "night-tower-v2";
 const CORE = ["./", "index.html", "style.css", "manifest.json", "icon-192.png", "icon-512.png",
-  "js/main.js", "js/engine.js", "js/config.js", "js/meta.js", "js/assets.js"];
+  "js/main.js", "js/engine.js", "js/config.js", "js/meta.js", "js/assets.js",
+  // друга гра — «Стрибок у ритмі»
+  "rhythm/", "rhythm/index.html", "rhythm/style.css",
+  "rhythm/js/main.js", "rhythm/js/engine.js", "rhythm/js/levels.js", "rhythm/js/music.js", "rhythm/js/save.js"];
+// сторінка (адреса, що закінчується на «/») → її index.html; так кожна гра відкриває саму себе
+const pageKey = url => (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
 const TG_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
 const WAIT_MS = 4000;      // слабкий інтернет: довше 4 с не чекаємо — беремо з пам'яті
 
@@ -37,14 +42,14 @@ self.addEventListener("fetch", e => {
     const cache = await caches.open(CACHE);
     const fromNet = fetch(req).then(res => {
       if (res && (res.ok || res.type === "opaque")) {
-        const key = req.mode === "navigate" ? "index.html" : url.origin === self.location.origin ? url.pathname : req.url;
+        const key = url.origin === self.location.origin ? pageKey(url) : req.url;
         cache.put(new Request(new URL(key, self.location.href)), res.clone());
       }
       return res;
     });
     fromNet.catch(() => {});   // без інтернету — не страшно
     const fromCache = () => req.mode === "navigate"
-      ? cache.match("index.html")
+      ? cache.match(new URL(pageKey(url), self.location.href).href)
       : cache.match(req, { ignoreSearch: true });
     try {
       const res = await Promise.race([fromNet, new Promise((_, no) => setTimeout(() => no("slow"), WAIT_MS))]);
