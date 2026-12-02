@@ -878,6 +878,7 @@ Promise.all([loadAssets(), loadSave().then(v => { save = v; })]).then(() => {
 
 // ================= гра без інтернету =================
 // «Запам'ятовувач» (sw.js) зберігає файли гри на телефоні — наступного разу вона відкриється й без інтернету.
+$("toHub").onclick = () => { location.href = "hub/" + location.search; };   // назад у меню «Бомбосховища»
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 const showOffline = () => $("offline").classList.toggle("hidden", navigator.onLine);
 addEventListener("online", showOffline);
