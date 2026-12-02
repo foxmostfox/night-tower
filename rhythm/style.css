@@ -1,0 +1,65 @@
+:root {
+  --bg: #0b0a18;
+  --panel: rgba(14, 12, 32, 0.9);
+  --text: #f3f0ff;
+  --muted: #a8a2cc;
+  --gold: #ffd84d;
+  --green: #5ef0a0;
+  --btn: #2a2456;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 15px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+.screen {
+  position: fixed; inset: 0; overflow-y: auto; touch-action: pan-y;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(8, 7, 20, 0.72); backdrop-filter: blur(3px);
+}
+.screen.center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { font-size: 24px; margin: 4px 0; text-shadow: 0 0 14px rgba(120, 200, 255, .7); }
+h2 { font-size: 26px; margin: 0 0 4px; text-align: center; }
+.sub { color: var(--muted); margin: 6px 0 12px; text-align: center; }
+.small { font-size: 13px; }
+
+button {
+  font: inherit; color: var(--text); background: var(--btn); border: 0; border-radius: 12px;
+  padding: 11px 18px; min-width: 210px; cursor: pointer; font-weight: 600;
+  box-shadow: 0 3px 0 rgba(0,0,0,.35);
+}
+button:active { transform: translateY(2px); box-shadow: none; }
+button.big { background: linear-gradient(#36c97a, #1f9a58); font-size: 18px; }
+button.gold { background: linear-gradient(#ffd84d, #e0a21b); color: #2b1d00; }
+button.icon { min-width: 0; padding: 8px 12px; font-size: 20px; }
+
+#levels { display: flex; flex-direction: column; gap: 12px; max-width: 480px; margin: 0 auto; }
+.card {
+  border-radius: 16px; padding: 14px; background: var(--panel);
+  border: 2px solid hsla(var(--h), 90%, 60%, .7); box-shadow: 0 0 18px hsla(var(--h), 90%, 55%, .35);
+}
+.card .name { font-size: 20px; font-weight: 700; display: flex; justify-content: space-between; }
+.card .stars { color: var(--gold); }
+.card .prog { margin: 10px 0 4px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
+.card .prog div { height: 100%; background: hsl(var(--h), 90%, 60%); }
+.card .info { color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+.card .btns { display: flex; gap: 8px; margin-top: 10px; }
+.card .btns button { min-width: 0; flex: 1; padding: 10px 6px; }
+
+#hud {
+  position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 8px; pointer-events: none;
+}
+#hud .bar { flex: 1; height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); overflow: hidden; }
+#barFill { height: 100%; width: 0; background: linear-gradient(90deg, #5ef0a0, #6cd2ff); }
+#pct { font-weight: 700; min-width: 42px; text-align: right; }
+#hud button { pointer-events: auto; background: rgba(0,0,0,.35); box-shadow: none; }
+#practiceTag {
+  position: fixed; left: 0; right: 0; top: calc(50px + env(safe-area-inset-top)); text-align: center;
+  font-size: 13px; color: #8ff0c0; pointer-events: none;
+}
