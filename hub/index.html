@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Бомбосховище</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta name="theme-color" content="#101214">
+  <style>
+    :root { --bg: #101214; --card: #1b1f24; --text: #f2f4f6; --muted: #9aa3ad; --gold: #ffd84d; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+      font: 15px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+    body { padding: calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
+      background: repeating-linear-gradient(135deg, #101214 0 22px, #13161a 22px 44px); }
+    header { text-align: center; margin: 6px 0 18px; }
+    h1 { margin: 0; font-size: 28px; letter-spacing: 1px; }
+    .sub { color: var(--muted); margin: 6px 0 0; }
+    .games { display: flex; flex-direction: column; gap: 14px; max-width: 480px; margin: 0 auto; }
+    .game { position: relative; overflow: hidden; border-radius: 18px; padding: 16px; background: var(--card);
+      border: 2px solid var(--c); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 35%, transparent); cursor: pointer; }
+    .game:active { transform: scale(.98); }
+    .game .icon { font-size: 44px; position: absolute; right: 14px; top: 10px; opacity: .9; }
+    .game h2 { margin: 0 0 4px; font-size: 21px; padding-right: 56px; }
+    .game p { margin: 0; color: var(--muted); padding-right: 40px; }
+    .game .stat { margin-top: 10px; font-size: 13px; color: var(--gold); min-height: 17px; }
+    .game .play { margin-top: 12px; width: 100%; border: 0; border-radius: 12px; padding: 12px; font: inherit;
+      font-weight: 700; font-size: 17px; color: #08110c; background: var(--c); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+    .soon { text-align: center; color: var(--muted); font-size: 13px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🛡️ Бомбосховище</h1>
+    <p class="sub">Обирай, у що пограти</p>
+  </header>
+  <div class="games" id="games"></div>
+  <p class="soon">Скоро тут буде більше ігор 🔜</p>
+  <script>
+    // Меню ігор. Щоб додати нову гру — допиши її сюди (адреса — тека гри на сайті).
+    const GAMES = [
+      { name: "Нічна вежа", icon: "🏰", color: "#8b7bff", url: "../",
+        text: "Ніч, привид і 30 секунд, щоб сховатися. Качай ліжко, став турелі, протримайся до світанку!",
+        stat: () => { const s = read("nt_save_v1"); return s ? `💎 ${s.crystals || 0} · пройдено ночей: ${(s.cleared || []).length} з 7` : ""; } },
+      { name: "Стрибок у ритмі", icon: "🎵", color: "#5ef0a0", url: "../rhythm/",
+        text: "Кубик біжить під музику, а ти стрибаєш через шипи. Батути, кільця, портали й ракета!",
+        stat: () => { const s = read("rj_save_v1"); if (!s) return "";
+          const done = Object.values(s.levels || {}).filter(l => l.done).length; return `✅ рівнів пройдено: ${done} з 3 · спроб: ${s.attempts || 0}`; } },
+    ];
+    function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.("#101214"); tg.setBackgroundColor?.("#101214"); }
+    const box = document.getElementById("games");
+    for (const g of GAMES) {
+      const el = document.createElement("div");
+      el.className = "game"; el.style.setProperty("--c", g.color);
+      el.innerHTML = `<div class="icon">${g.icon}</div><h2>${g.name}</h2><p>${g.text}</p>
+        <div class="stat">${g.stat()}</div><button class="play">▶️ Грати</button>`;
+      el.onclick = () => { try { tg?.HapticFeedback?.impactOccurred("light"); } catch {} location.href = g.url + location.search; };
+      box.appendChild(el);
+    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
+  </script>
+</body>
+</html>
