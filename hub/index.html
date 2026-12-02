@@ -45,7 +45,7 @@
       { name: "Стрибок у ритмі", icon: "🎵", color: "#5ef0a0", url: "../rhythm/",
         text: "Кубик біжить під музику, а ти стрибаєш через шипи. Батути, кільця, портали й ракета!",
         stat: () => { const s = read("rj_save_v1"); if (!s) return "";
-          const done = Object.values(s.levels || {}).filter(l => l.done).length; return `✅ рівнів пройдено: ${done} з 3 · спроб: ${s.attempts || 0}`; } },
+          const done = Object.values(s.levels || {}).filter(l => l.done).length; return `✅ рівнів пройдено: ${done} з 5 · спроб: ${s.attempts || 0}`; } },
     ];
     function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
     const tg = window.Telegram?.WebApp;
