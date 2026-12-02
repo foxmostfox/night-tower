@@ -124,7 +124,7 @@ export class Game {
       ...m, owner: null, alive: false, coins: 0, energy: 0, bed: 1, doorLvl: 1, doorHp: c.DOOR_HP[0],
       cells: new Array(m.cellRects.length).fill(null),   // null або {type, lvl, spent}
       repairReadyAt: 0, silencedUntil: 0, passive: {}, firing: false, hitFlash: 0,
-      crossReadyAt: 0, domeReadyAt: 0, domeUntil: 0,
+      crossReadyAt: 0, trapReadyAt: 0, domeReadyAt: 0, domeUntil: 0,
     }));
 
     this.phase = "spawn";            // spawn → night → over
@@ -217,7 +217,8 @@ export class Game {
     const g = this.ghost;
     const siren = this.has(room, "siren") && g?.state === "attacking" && g.target === room
       ? 1 + this.cfg.BUILDINGS.siren.boost : 1;
-    return this.sumCells(room, "turret", "damage") * (room.passive.turret_mult ?? 1) * siren;
+    const chill = g?.kind.ability === "chill" && g.state === "attacking" && g.target === room ? g.kind.chill_mult : 1;
+    return this.sumCells(room, "turret", "damage") * (room.passive.turret_mult ?? 1) * siren * chill;
   }
   /** Скільки монет/с дають банкомати, поки турелі стріляють. */
   atmIncome(room) {
@@ -631,6 +632,13 @@ export class Game {
         g.state = "attacking";
         g.screamTimer = g.kind.scream_every ?? 0;
         this.event(room === this.playerRoom ? "💥 Привид ламає ТВОЇ двері!" : `💥 Привид ламає двері: ${room.owner.name}`);
+        const T = c.BUILDINGS.trap;
+        if (this.has(room, "trap") && this.time >= room.trapReadyAt) {   // капкан клацає
+          room.trapReadyAt = this.time + T.every;
+          g.hp -= this.ghostMaxHp() * T.frac;
+          if (room === this.playerRoom) this.event(`🪤 Клац! Капкан забрав у привида ${Math.round(T.frac * 100)}% HP`);
+          if (this.checkGhostDead()) return;
+        }
       }
       return;
     }

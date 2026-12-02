@@ -71,7 +71,7 @@ function storeSave() {
 }
 
 // ================= меню =================
-const SCREENS = ["loading", "menu", "nights", "runnersScr", "treeScr", "end"];
+const SCREENS = ["loading", "menu", "nights", "runnersScr", "treeScr", "statsScr", "end"];
 function show(which) {
   for (const id of SCREENS) $(id).classList.toggle("hidden", which !== id);
   $("hud").classList.toggle("hidden", which !== "game");
@@ -93,6 +93,25 @@ $("toNights").onclick = () => { haptic("light"); renderNights(); show("nights");
 $("toRunners").onclick = () => { haptic("light"); renderRunners(); show("runnersScr"); };
 $("toTree").onclick = () => { haptic("light"); renderTree(); show("treeScr"); };
 $("heroCard").onclick = () => $("toRunners").onclick();
+$("toStats").onclick = () => { haptic("light"); renderStats(); show("statsScr"); };
+
+function renderStats() {
+  const st = save.stats;
+  const h = Math.floor(st.seconds / 3600), m = Math.floor(st.seconds / 60) % 60;
+  const rows = [
+    ["🎮", "Ігор зіграно", st.games],
+    ["🌅", "Перемог", `${st.wins}${st.games ? ` (${Math.round(100 * st.wins / st.games)}%)` : ""}`],
+    ["🌙", "Ночей пройдено", `${save.cleared.length} з ${C.NIGHTS.length}`],
+    ["✨", "Привидів розвіяно", st.kills],
+    ["💎", "Кристалів зароблено", st.crystals],
+    ["♾️", "Рекорд «Нескінченного»", save.bestEndless ? `${save.bestEndless} очок` : "—"],
+    ["⏱", "Часу в грі", h ? `${h} год ${m} хв` : `${m} хв`],
+    ["🧑", "Персонажів", `${save.owned.length} з ${Object.keys(C.RUNNERS).length}`],
+  ];
+  $("statsBody").innerHTML = rows.map(([e, t, v]) =>
+    `<div class="node"><span class="big-ico">${e}</span><span class="txt"><b>${v}</b><br>${t}</span></div>`).join("") +
+    `<p class="tiny">Загальний рейтинг гравців — у боті, команда /top</p>`;
+}
 
 function renderNights() {
   const box = $("nightList");
@@ -412,6 +431,14 @@ function refreshHud() {
   $("income").textContent = room ? `+${+g.income(room).toFixed(1)} 🪙/с` + (en ? ` · +${en} ⚡/с` : "") : "";
 }
 
+let lastResult = null;
+// результат у бота: Telegram сам закриває гру, а бот записує результат (для /stats і /top)
+$("sendBtn").onclick = () => {
+  if (!lastResult) return;
+  haptic("medium");
+  try { tg.sendData(JSON.stringify(lastResult)); } catch { toast("Не вдалося надіслати 😕"); }
+};
+
 function showEnd() {
   const g = game;
   const res = M.applyResult(save, g);       // кристали й пройдені ночі — одразу в збереження
@@ -433,6 +460,12 @@ function showEnd() {
   $("endStats").innerHTML = lines.join("<br>");
   const hasNext = g.mode === "survival" && g.result === "win" && g.nightNo < C.NIGHTS.length;
   $("nextBtn").classList.toggle("hidden", !hasNext);
+  const canSend = inTelegram && typeof tg.sendData === "function" && g.result !== "quit";
+  $("sendBtn").classList.toggle("hidden", !canSend);
+  $("sendHint").classList.toggle("hidden", !canSend);
+  lastResult = { result: g.result, mode: g.mode, night_no: g.nightNo, night: Math.floor(g.night), level: g.ghost.level,
+    crystals: res.crystals, kills: g.kills, ghost: g.ghost.id, score: g.mode === "endless" ? g.score() : 0,
+    cleared: save.cleared.length ? Math.max(...save.cleared) : 0, best: save.bestEndless };
   if (hasNext) $("nextBtn").textContent = `▶️ Ніч ${g.nightNo + 1}`;
   show("end");
   haptic(g.result === "win" ? "heavy" : "rigid");

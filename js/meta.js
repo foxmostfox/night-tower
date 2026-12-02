@@ -5,7 +5,8 @@ import { CONFIG as C } from "./config.js";
 import { mergePerks } from "./engine.js";
 
 export function newSave() {
-  return { v: 1, rev: 0, crystals: 0, owned: ["myshko"], runner: "myshko", tree: { small: 0, big: 0 }, cleared: [], bestEndless: 0 };
+  return { v: 1, rev: 0, crystals: 0, owned: ["myshko"], runner: "myshko", tree: { small: 0, big: 0 }, cleared: [], bestEndless: 0,
+    stats: { games: 0, wins: 0, kills: 0, crystals: 0, seconds: 0 } };
 }
 
 /** Перевіряє й «лікує» збережені дані (раптом там щось зламане чи старе). */
@@ -23,6 +24,7 @@ export function normalize(raw) {
   if (Array.isArray(raw.cleared)) s.cleared = [...new Set(raw.cleared.map(Number).filter(n => n >= 1 && n <= C.NIGHTS.length))].sort((a, b) => a - b);
   s.bestEndless = Math.max(0, Math.floor(Number(raw.bestEndless) || 0));
   s.rev = Math.max(0, Math.floor(Number(raw.rev) || 0));
+  for (const k of Object.keys(s.stats)) s.stats[k] = Math.max(0, Math.floor(Number(raw.stats?.[k]) || 0));
   return s;
 }
 
@@ -55,6 +57,12 @@ export function applyResult(save, game) {
     save.bestEndless = Math.max(save.bestEndless, game.score());
   }
   save.crystals += crystals;
+  const st = save.stats;
+  st.games++;
+  if (game.result === "win") st.wins++;
+  st.kills += game.kills || 0;
+  st.crystals += crystals;
+  st.seconds += Math.floor(game.night || 0);
   return { crystals, first };
 }
 
