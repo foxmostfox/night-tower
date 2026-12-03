@@ -59,7 +59,7 @@ function renderMenu() {
     card.className = "card";
     card.style.setProperty("--h", L.hue);
     card.innerHTML = `
-      <div class="name"><span>${l.done ? "✅ " : ""}${L.name}</span><span class="stars">${"★".repeat(L.stars)}</span></div>
+      <div class="name"><span>${l.done ? "✅ " : ""}${L.name}</span><span class="stars">${L.test ? "тест" : "★".repeat(L.stars)}</span></div>
       <div class="prog"><div style="width:${l.best}%"></div></div>
       <div class="info"><span>Рекорд: ${l.best}%</span><span>🧪 ${l.practice}%</span><span>Спроб: ${l.attempts}</span></div>
       <div class="btns"><button class="big" data-play="${i}">▶️ Грати</button><button data-prac="${i}">🧪 Тренування</button></div>`;
@@ -128,11 +128,11 @@ function onWin() {
   $("winInfo").innerHTML = `<b>${L.name}</b> ${"★".repeat(L.stars)}<br>` +
     (run.practice ? "А тепер спробуй без точок ◆ — у звичайному режимі!" :
       `Спроба №${run.attempt} · стрибків: ${run.runJumps} · час: ${s.t.toFixed(1)} с`);
-  const canSend = inTelegram && typeof tg.sendData === "function" && !run.practice;
+  const canSend = inTelegram && typeof tg.sendData === "function" && !run.practice && !L.test;   // «Полігон» не йде в рейтинг
   $("sendBtn").classList.toggle("hidden", !canSend);
   $("sendHint").classList.toggle("hidden", !canSend);
   lastSend = { game: "rhythm", level: L.id, attempts: run.attempt, jumps: run.runJumps, seconds: Math.round(s.t) };
-  $("nextBtn").classList.toggle("hidden", run.idx >= LEVELS.length - 1);
+  $("nextBtn").classList.toggle("hidden", run.idx >= LEVELS.length - 1 || LEVELS[run.idx + 1].test);
   setTimeout(() => show("win"), 900);
 }
 $("sendBtn").onclick = () => { try { tg.sendData(JSON.stringify(lastSend)); } catch { flash("Не вдалося надіслати 😕"); } };
