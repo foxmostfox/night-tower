@@ -36,23 +36,26 @@ const CHUNKS = [
   { w: 10, tier: 1, f: (a, x) => { a.s(x + 1, 0, 7); a.orb(x + 3, 2); a.orb(x + 6, 2); } },        // два кільця поспіль
   { w: 12, tier: 1, f: (a, x) => { a.b(x + 1, 0, 2, 2); a.s(x + 3, 0, 2); a.b(x + 5, 0, 2, 2); a.s(x + 7, 0, 2); a.b(x + 9, 0, 2, 2); } }, // стовпчики
   { w: 7, tier: 2, f: (a, x) => { a.s(x + 1, 0, 2); a.s(x + 4); } },                 // приземлись у щілину й одразу стрибай
+  { w: 6, tier: 1, f: (a, x) => a.s(x + 1, 0, 3) },                                     // три шипи — найдовший стрибок кубика
+  { w: 10, tier: 1, fixed: true, f: (a, x) => { a.b(x + 1, 0, 2, 1); a.b(x + 3, 0, 2, 2); a.b(x + 5, 0, 2, 3); a.s(x + 7, 0, 3, 0); } }, // круті сходи й униз через шипи
+  { w: 11, tier: 2, f: (a, x) => { a.s(x + 1, 0, 3); a.s(x + 7, 0, 3); } },             // дві трійки поспіль
 ];
 
 /**
  * Збирає рівень. plan — список частин: "cube" (n шматочків), "grav" (те саме догори ногами),
  * "ship" (коридор для ракети), "speed" (прискорення).
  */
-export function generate({ seed, length, plan, rest = [2, 4], gap = 4, tier = 0 }) {
+export function generate({ seed, length, plan, rest = [2, 4], gap = 4, tier = 0, pickIndex }) {
   const r = rng(seed);
   const objects = [];
-  const pick = () => { const list = CHUNKS.filter(c => (c.tier || 0) <= tier); return list[Math.floor(r() * list.length)]; };
+  const pick = () => { const list = CHUNKS.filter(c => (c.tier || 0) <= tier); const i = Math.floor(r() * list.length); return list[pickIndex ?? i]; };
   const restW = () => rest[0] + Math.floor(r() * (rest[1] - rest[0] + 1));
   let x = 12, k = 1;
   for (const part of plan) {
     if (part.t === "cube" || part.t === "grav") {
       const flip = part.t === "grav";
       if (flip) { objects.push({ t: "portal", x, y: 0, kind: "grav" }); x += 6; }
-      for (let i = 0; i < part.n; i++) { const c = pick(); c.f(makeApi(objects, flip, x, k), x); x += Math.round(c.w * k) + restW(); }
+      for (let i = 0; i < part.n; i++) { const c = pick(); c.f(makeApi(objects, flip, x, c.fixed ? 1 : k), x); x += Math.round(c.w * k) + restW(); } // fixed — сходи впритул не розтягуємо
       if (flip) { objects.push({ t: "portal", x, y: 0, kind: "norm" }); x += 6; }
     } else if (part.t === "ship") {
       objects.push({ t: "portal", x, y: 0, kind: "ship" }); x += 5;

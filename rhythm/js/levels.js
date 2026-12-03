@@ -82,12 +82,12 @@ export const LEVELS = [
   // інструментом tools/rhythm-pick.mjs: «Гроза» — найвужче вікно 63 мс, «Безодня» — 42 мс.
   {
     id: "groza", name: "Гроза", stars: 4, hue: 190, bpm: 160, music: { root: 40, prog: [0, 5, 6, 4], seed: 4 },
-    ...generate({ seed: 19, rest: [1, 2], tier: 1, plan: [{ t: "cube", n: 6 }, { t: "speed", v: 1.15 }, { t: "cube", n: 5 },
+    ...generate({ seed: 18, rest: [1, 2], tier: 1, plan: [{ t: "cube", n: 6 }, { t: "speed", v: 1.15 }, { t: "cube", n: 5 },
       { t: "grav", n: 5 }, { t: "ship", n: 12, gap: 4 }, { t: "cube", n: 8 }] }),
   },
   {
     id: "bezodnia", name: "Безодня", stars: 5, hue: 330, bpm: 172, music: { root: 38, prog: [0, 6, 5, 3], seed: 5 },
-    ...generate({ seed: 1, rest: [1, 2], tier: 2, plan: [{ t: "cube", n: 5 }, { t: "speed", v: 1.25 }, { t: "cube", n: 5 },
+    ...generate({ seed: 6, rest: [1, 2], tier: 2, plan: [{ t: "cube", n: 5 }, { t: "speed", v: 1.25 }, { t: "cube", n: 5 },
       { t: "grav", n: 6 }, { t: "ship", n: 14, gap: 3 }, { t: "cube", n: 6 }, { t: "grav", n: 5 }, { t: "cube", n: 7 }] }),
   },
 ];

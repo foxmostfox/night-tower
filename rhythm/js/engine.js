@@ -15,7 +15,11 @@ export const W = {
   SHIP_ACC: 62,     // ракета: тягне вгору, поки тримаєш
   SHIP_G: 52,       // ракета: падає, коли відпустив
   SHIP_MAX: 10,
-  SNAP: 0.35,       // наскільки «пробачаємо» приземлення на край блока
+  SNAP: 0.5,        // наскільки «пробачаємо» приземлення на край блока (як у жанрі: зачепив кутик — стаєш зверху)
+  CORE: 0.4,        // «серце» кубика: гине від блока, лише коли блок зачепив середину кубика
+  HURT: 0.72,       // розмір кубика для шипів (трохи менший за малюнок)
+  SPIKE_W: 0.2,     // «зона болю» шипа: вузька й низька, як у жанрі
+  SPIKE_H: 0.4, 
   ORB_R: 1.25,      // відстань, на якій кільце ловить кубик (з запасом — так чесніше)
   ORB_BUF: 0.12,    // натиснув трохи раніше, ніж долетів до кільця, — теж рахується
 };
@@ -104,7 +108,9 @@ export function step(s, level, held) {
 
   const objs = nearby(level, s.x);
 
-  // --- блоки: стати зверху можна, врізатися збоку — ні ---
+  // --- блоки: стати зверху можна, а гине кубик, лише коли блок зачепив його середину ---
+  // (як у жанрі: зачепив кутик блока краєм — тебе «підкидає» на нього, тож сходи проходяться легко)
+  const cIn = (1 - W.CORE) / 2;
   for (const o of objs) {
     if (o.t !== "block" || !overlap(s.x, s.y, 1, 1, o.x, o.y, o.w, o.h)) continue;
     const top = o.y + o.h, bottom = o.y;
@@ -117,16 +123,17 @@ export function step(s, level, held) {
       s.y = s.g === 1 ? top : bottom - 1; s.vy = 0; s.onGround = true;
     } else if (s.mode === "ship" && !towardFeet && headDepth <= reach) {
       s.y = s.g === 1 ? bottom - 1 : top; s.vy = 0;      // ракета ковзає під блоком
-    } else { die(s); return s; }
+    } else if (overlap(s.x + cIn, s.y + cIn, W.CORE, W.CORE, o.x, o.y, o.w, o.h)) { die(s); return s; }
+    // інакше лише зачепив кутик краєм — летимо далі, а коли почне падати, стане зверху
   }
   if (s.onGround && !wasGround && s.mode === "cube") s.events.push("land");
 
   // --- шипи (їхня «зона болю» менша за малюнок — так чесніше) ---
-  const px = s.x + 0.12, py = s.y + 0.12, ps = 0.76;
+  const ps = W.HURT, px = s.x + (1 - ps) / 2, py = s.y + (1 - ps) / 2;
   for (const o of objs) {
     if (o.t !== "spike") continue;
-    const hy = o.down ? o.y + 0.45 : o.y;
-    if (overlap(px, py, ps, ps, o.x + 0.3, hy, 0.4, 0.55)) { die(s); return s; }
+    const hy = o.down ? o.y + 1 - W.SPIKE_H : o.y;
+    if (overlap(px, py, ps, ps, o.x + (1 - W.SPIKE_W) / 2, hy, W.SPIKE_W, W.SPIKE_H)) { die(s); return s; }
   }
 
   // --- батути й кільця ---
