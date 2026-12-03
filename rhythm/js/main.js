@@ -84,7 +84,7 @@ function startLevel(idx, practice) {
     level, idx, practice, s: newRun(level), checkpoints: [], cpTimer: 0, deadT: 0, paused: false, finished: false,
     attempt: (save.levels[level.id]?.attempts || 0) + 1, runJumps: 0, totalTime: 0,
   };
-  held = false; particles.length = 0; trail.length = 0; rot = 0;
+  held = false; tapLeft = 0; particles.length = 0; trail.length = 0; rot = 0;
   Music.start(level);
   show(null);
 }
@@ -99,7 +99,7 @@ function respawn() {
     if (!run.practice) run.attempt++;
     Music.start(level);
   }
-  run.deadT = 0; held = false; trail.length = 0; rot = 0; run.runJumps = 0;
+  run.deadT = 0; held = false; tapLeft = 0; trail.length = 0; rot = 0; run.runJumps = 0;
 }
 
 function finishRun(won) {
@@ -143,7 +143,7 @@ $("winMenuBtn").onclick = toMenu;
 function toMenu() { Music.stop(); Music.sfx("click"); run = null; renderMenu(); show("menu"); }
 function pause() {
   if (!run || run.finished || run.paused) return;
-  run.paused = true; held = false; Music.stop();
+  run.paused = true; held = false; tapLeft = 0; Music.stop();
   $("pauseInfo").textContent = `${run.level.name} · ${progress(run.s, run.level)}%` + (run.practice ? " · тренування" : ` · спроба №${run.attempt}`);
   show("pause");
 }
@@ -158,12 +158,16 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) pause
 
 // ================= керування =================
 const isUi = t => t.closest?.("button, .screen");
-window.addEventListener("pointerdown", e => { if (!isUi(e.target)) { held = true; e.preventDefault(); } }, { passive: false });
+// tapLeft: навіть дуже швидкий тап (натиснув і відпустив між двома кадрами) гра «тримає» ще ~40 мс,
+// щоб він не загубився — інакше кільця часом не спрацьовували
+let tapLeft = 0;
+const TAP_STEPS = 10;
+window.addEventListener("pointerdown", e => { if (!isUi(e.target)) { held = true; tapLeft = TAP_STEPS; e.preventDefault(); } }, { passive: false });
 window.addEventListener("pointerup", () => { held = false; });
 window.addEventListener("pointercancel", () => { held = false; });
 const KEYS = new Set(["Space", "ArrowUp", "KeyW"]);
 window.addEventListener("keydown", e => {
-  if (KEYS.has(e.code)) { held = true; e.preventDefault(); }
+  if (KEYS.has(e.code)) { if (!e.repeat) tapLeft = TAP_STEPS; held = true; e.preventDefault(); }
   if (e.code === "Escape" || e.code === "KeyP") pause();
 });
 window.addEventListener("keyup", e => { if (KEYS.has(e.code)) held = false; });
@@ -425,7 +429,8 @@ function frame(now) {
       acc += dt;
       while (acc >= W.DT) {
         acc -= W.DT;
-        step(s, run.level, held);
+        step(s, run.level, held || tapLeft > 0);
+        if (tapLeft > 0) tapLeft--;
         for (const e of s.events) {
           if (e === "jump" || e === "orb") run.runJumps++;
           if (e === "pad" || e === "orb" || e === "portal") Music.sfx(e);
