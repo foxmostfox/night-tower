@@ -233,12 +233,44 @@ function drawFloorCeil(L, camX) {
   }
 }
 
-function drawBlock(o, camX, h) {
+// Блоки бувають різні на вигляд: решітка, цегла, колона (вузький високий стовпчик), смуги й тонка плита.
+// Вигляд береться з самого блока (look), з рівня (blockLook) або підбирається сам за формою.
+function blockLook(o, L) {
+  if (o.look) return o.look;
+  if (o.h < 1) return "plate";
+  if (o.w === 1 && o.h >= 2) return "column";
+  if (L.blockLook) return L.blockLook;
+  return ["grid", "brick", "stripe"][Math.abs(Math.floor(o.x * 7 + o.y * 3)) % 3];
+}
+function drawBlock(o, camX, h, L) {
   const x = sx(o.x, camX), y = sy(o.y + o.h), w = o.w * T, hh = o.h * T;
+  const line = `hsl(${h}, 95%, 70%)`, soft = `hsla(${h}, 95%, 70%, .28)`;
+  const look = blockLook(o, L);
+  if (look === "plate") {                                   // тонка світна плита
+    g.fillStyle = `hsla(${h}, 90%, 60%, .35)`; g.shadowColor = line; g.shadowBlur = 12;
+    g.fillRect(x, y, w, hh); g.shadowBlur = 0;
+    g.strokeStyle = line; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, hh - 2);
+    return;
+  }
   g.fillStyle = "rgba(5,4,14,.92)"; g.fillRect(x, y, w, hh);
-  g.strokeStyle = `hsl(${h}, 95%, 70%)`; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, hh - 2);
-  g.strokeStyle = `hsla(${h}, 95%, 70%, .25)`; g.lineWidth = 1;
-  for (let i = 0; i < o.w; i++) for (let j = 0; j < o.h; j++) g.strokeRect(x + i * T + 5, y + j * T + 5, T - 10, T - 10);
+  g.save(); g.beginPath(); g.rect(x, y, w, hh); g.clip();
+  g.strokeStyle = soft; g.lineWidth = 1;
+  if (look === "brick") {                                   // цегла: ряди зі зсувом
+    for (let j = 0; j < o.h * 2; j++) {
+      const yy = y + j * T / 2; g.beginPath(); g.moveTo(x, yy); g.lineTo(x + w, yy); g.stroke();
+      for (let i = (j % 2) * 0.5; i < o.w; i++) { const xx = x + i * T; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + T / 2); g.stroke(); }
+    }
+  } else if (look === "stripe") {                           // косі смуги
+    g.lineWidth = T * 0.12;
+    for (let d = -hh; d < w; d += T * 0.45) { g.beginPath(); g.moveTo(x + d, y + hh); g.lineTo(x + d + hh, y); g.stroke(); }
+  } else if (look === "column") {                           // колона: жолобки й «капітель» зверху
+    for (let i = 1; i < 4; i++) { const xx = x + w * i / 4; g.beginPath(); g.moveTo(xx, y + T * 0.3); g.lineTo(xx, y + hh); g.stroke(); }
+    g.fillStyle = soft; g.fillRect(x, y, w, T * 0.22);
+  } else {                                                  // решітка
+    for (let i = 0; i < o.w; i++) for (let j = 0; j < o.h; j++) g.strokeRect(x + i * T + 5, y + j * T + 5, T - 10, T - 10);
+  }
+  g.restore();
+  g.strokeStyle = line; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, hh - 2);
 }
 function drawSpike(o, camX, h) {
   const x = sx(o.x, camX), base = o.down ? sy(o.y + 1) : sy(o.y), tip = o.down ? sy(o.y + 0.1) : sy(o.y + 0.9);
@@ -336,7 +368,7 @@ function draw(dt, t) {
     for (const o of L._cols.get(c) || []) {
       if (seen.has(o.id)) continue;
       seen.add(o.id);
-      if (o.t === "block") drawBlock(o, camX, L.hue);
+      if (o.t === "block") drawBlock(o, camX, L.hue, L);
       else if (o.t === "spike") drawSpike(o, camX, L.hue);
       else if (o.t === "pad") drawPad(o, camX, t);
       else if (o.t === "orb") drawOrb(o, camX, t, s?.used[o.id]);

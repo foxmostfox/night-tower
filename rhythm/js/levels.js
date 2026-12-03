@@ -57,6 +57,17 @@ export const LEVELS = [
     s(196, 0, 2); s(206, 0, 2); s(214, 0, 2); s(224);
   }),
 
+  // ★★ Рівні зі своєю «фішкою» (зібрані з шматочків потрібних груп, зерна — з tools/rhythm-pick.mjs)
+  {
+    id: "stovpchyky", name: "Стовпчики", stars: 2, hue: 165, bpm: 132, blockLook: "brick",
+    music: { root: 47, prog: [0, 3, 4, 3], seed: 6 },
+    ...generate({ seed: 1, rest: [2, 3], only: ["pillar", "slab", "spike"], plan: [{ t: "cube", n: 13 }] }),
+  },
+  {
+    id: "batuty", name: "Батути", stars: 2, hue: 48, bpm: 136, blockLook: "stripe",
+    music: { root: 44, prog: [0, 5, 4, 5], seed: 7 },
+    ...generate({ seed: 1, rest: [2, 3], only: ["pad", "orb", "spike"], plan: [{ t: "cube", n: 6 }, { t: "grav", n: 4 }, { t: "cube", n: 5 }] }),
+  },
   build({
     id: "storm", name: "Буря", stars: 3, length: 262,
     hue: 18, bpm: 150, music: { root: 41, prog: [0, 6, 3, 5], seed: 3 },
@@ -78,30 +89,40 @@ export const LEVELS = [
     s(240, 0, 2); s(248, 0, 2); s(254);
   }),
 
+  // ★★★ «Ракета» (здебільшого політ) і «Перевертень» (то підлога, то стеля)
+  {
+    id: "raketa", name: "Ракета", stars: 3, hue: 350, bpm: 146, blockLook: "grid",
+    music: { root: 42, prog: [0, 4, 5, 3], seed: 8 },
+    ...generate({ seed: 21, rest: [2, 3], only: ["spike", "block"], plan: [{ t: "cube", n: 3 }, { t: "ship", n: 14, gap: 5 },
+      { t: "cube", n: 3 }, { t: "ship", n: 16, gap: 4 }, { t: "cube", n: 3 }] }),
+  },
+  {
+    id: "pereverten", name: "Перевертень", stars: 3, hue: 260, bpm: 152, blockLook: "brick",
+    music: { root: 39, prog: [0, 3, 6, 4], seed: 10 },
+    ...generate({ seed: 1, rest: [1, 3], tier: 1, plan: [{ t: "cube", n: 3 }, { t: "grav", n: 5 }, { t: "cube", n: 3 }, { t: "grav", n: 5 },
+      { t: "speed", v: 1.1 }, { t: "cube", n: 3 }, { t: "grav", n: 4 }] }),
+  },
   // Два найважчі рівні зібрано зі своїх шматочків (rhythm/js/gen.js). Плани й зерна підібрано
-  // інструментом tools/rhythm-pick.mjs: «Гроза» — найвужче вікно 63 мс, «Безодня» — 42 мс.
+  // інструментом tools/rhythm-pick.mjs: «Гроза» — найвужче вікно 83 мс, «Безодня» — 75 мс.
   {
     id: "groza", name: "Гроза", stars: 4, hue: 190, bpm: 160, music: { root: 40, prog: [0, 5, 6, 4], seed: 4 },
-    ...generate({ seed: 1, rest: [1, 2], tier: 1, plan: [{ t: "cube", n: 6 }, { t: "speed", v: 1.15 }, { t: "cube", n: 5 },
+    ...generate({ seed: 20, rest: [1, 2], tier: 1, only: ["spike", "orb", "pillar", "slab", "block"], plan: [{ t: "cube", n: 6 }, { t: "speed", v: 1.15 }, { t: "cube", n: 5 },
       { t: "grav", n: 5 }, { t: "ship", n: 12, gap: 4 }, { t: "cube", n: 8 }] }),
   },
   {
     id: "bezodnia", name: "Безодня", stars: 5, hue: 330, bpm: 172, music: { root: 38, prog: [0, 6, 5, 3], seed: 5 },
-    ...generate({ seed: 19, rest: [0, 1], tier: 2, plan: [{ t: "cube", n: 5 }, { t: "speed", v: 1.25 }, { t: "cube", n: 5 },
+    ...generate({ seed: 21, rest: [0, 1], tier: 2, only: ["spike", "orb", "pillar", "slab", "block"], plan: [{ t: "cube", n: 5 }, { t: "speed", v: 1.25 }, { t: "cube", n: 5 },
       { t: "grav", n: 6 }, { t: "ship", n: 14, gap: 3 }, { t: "cube", n: 6 }, { t: "grav", n: 5 }, { t: "cube", n: 7 }] }),
   },
-  // 🧪 Тестовий «Полігон»: перевірити фізику — стовпчики-сходинки, сходи, потім 3 шипи (нормально) і 4 шипи (дуже важко).
+  // 🧪 Тестовий «Полігон»: перевірити фізику — стовпчики-сходинки, потім 3 шипи (нормально) і 4 шипи (дуже важко).
   // Не йде в рейтинг бота і не рахується в «пройдено рівнів».
   build({
-    id: "poligon", name: "🧪 Полігон", stars: 0, test: true, length: 128,
+    id: "poligon", name: "🧪 Полігон", stars: 0, test: true, length: 66,
     hue: 120, bpm: 120, music: { root: 45, prog: [0, 4], seed: 9 },
   }, ({ s, b }) => {
     s(14, 0, 2); b(16, 0, 1, 1);                                          // 2 шипи впритул до першого стовпчика
     s(17, 0, 3); b(20, 0, 1, 2); s(21, 0, 3); b(24, 0, 1, 3);             // стовпчики-сходинки, між ними — шипи внизу
-    b(34, 0, 3, 1); b(37, 0, 3, 2); b(40, 0, 3, 3);                       // сходи впритул
-    b(50, 0, 3, 1); s(53); b(54, 0, 3, 2); s(57); b(58, 0, 3, 3);       // сходи з шипами між сходинками
-    b(68, 0, 2, 1); b(70, 0, 2, 2); b(72, 0, 2, 3); b(74, 0, 4, 4);     // круті сходи
-    s(90, 0, 3);                                                        // 3 шипи
-    s(106, 0, 4);                                                        // 4 шипи
+    s(36, 0, 3);                                                        // 3 шипи
+    s(52, 0, 4);                                                        // 4 шипи
   }),
 ];
