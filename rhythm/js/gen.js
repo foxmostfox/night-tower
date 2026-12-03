@@ -29,16 +29,18 @@ const CHUNKS = [
   { w: 5, f: (a, x) => a.s(x + 1, 0, 2) },                                              // два шипи
   { w: 8, f: (a, x) => { a.s(x + 1); a.s(x + 5); } },                                   // два стрибки поспіль
   { w: 8, f: (a, x) => { a.b(x + 1, 0, 3, 1); a.s(x + 4, 0, 2); } },                    // з блока через шипи
-  { w: 13, f: (a, x) => { a.b(x + 1, 0, 2, 1); a.s(x + 3); a.b(x + 4, 0, 2, 2); a.s(x + 6); a.b(x + 7, 0, 2, 3); a.s(x + 9, 0, 3); } }, // сходи
+  { w: 16, f: (a, x) => { a.b(x + 1, 0, 3, 1); a.s(x + 4); a.b(x + 5, 0, 3, 2); a.s(x + 8); a.b(x + 9, 0, 3, 3); a.s(x + 12, 0, 3); } }, // сходи
   { w: 10, f: (a, x) => { a.pad(x + 1); a.b(x + 4, 0, 1, 3); a.s(x + 5, 0, 2); } },     // батут через стіну
   { w: 7, f: (a, x) => { a.s(x + 1, 0, 4); a.orb(x + 3, 2); } },                        // яма з кільцем
   { w: 12, f: (a, x) => { a.b(x + 1, 0, 9, 1); a.s(x + 4, 1); a.s(x + 8, 1); } },        // доріжка з шипами
   { w: 10, tier: 1, f: (a, x) => { a.s(x + 1, 0, 7); a.orb(x + 3, 2); a.orb(x + 6, 2); } },        // два кільця поспіль
-  { w: 12, tier: 1, f: (a, x) => { a.b(x + 1, 0, 2, 2); a.s(x + 3, 0, 2); a.b(x + 5, 0, 2, 2); a.s(x + 7, 0, 2); a.b(x + 9, 0, 2, 2); } }, // стовпчики
-  { w: 7, tier: 2, f: (a, x) => { a.s(x + 1, 0, 2); a.s(x + 4); } },                 // приземлись у щілину й одразу стрибай
+  { w: 14, tier: 1, f: (a, x) => { a.b(x + 1, 0, 2, 2); a.s(x + 3, 0, 3); a.b(x + 6, 0, 2, 2); a.s(x + 8, 0, 3); a.b(x + 11, 0, 2, 2); } }, // стовпчики
+  { w: 8, tier: 2, f: (a, x) => { a.s(x + 1, 0, 2); a.s(x + 5); } },                 // приземлись у щілину й одразу стрибай
   { w: 6, tier: 1, f: (a, x) => a.s(x + 1, 0, 3) },                                     // три шипи — найдовший стрибок кубика
-  { w: 10, tier: 1, fixed: true, f: (a, x) => { a.b(x + 1, 0, 2, 1); a.b(x + 3, 0, 2, 2); a.b(x + 5, 0, 2, 3); a.s(x + 7, 0, 3, 0); } }, // круті сходи й униз через шипи
   { w: 11, tier: 2, f: (a, x) => { a.s(x + 1, 0, 3); a.s(x + 7, 0, 3); } },             // дві трійки поспіль
+  { w: 8, tier: 1, f: (a, x) => { a.s(x + 1, 0, 3); a.s(x + 5, 0, 3); } },             // трійка, щілина в 1 клітинку, трійка
+  { w: 12, tier: 2, f: (a, x) => { a.s(x + 1, 0, 3); a.s(x + 5, 0, 3); a.s(x + 9, 0, 3); } }, // три трійки з щілинами в 1 клітинку
+  { w: 8, tier: 2, f: (a, x) => { a.s(x + 1, 0, 7); a.orb(x + 4, 2); } },              // довга яма з одним кільцем
 ];
 
 /**
@@ -54,9 +56,9 @@ export function generate({ seed, length, plan, rest = [2, 4], gap = 4, tier = 0,
   for (const part of plan) {
     if (part.t === "cube" || part.t === "grav") {
       const flip = part.t === "grav";
-      if (flip) { objects.push({ t: "portal", x, y: 0, kind: "grav" }); x += 6; }
-      for (let i = 0; i < part.n; i++) { const c = pick(); c.f(makeApi(objects, flip, x, c.fixed ? 1 : k), x); x += Math.round(c.w * k) + restW(); } // fixed — сходи впритул не розтягуємо
-      if (flip) { objects.push({ t: "portal", x, y: 0, kind: "norm" }); x += 6; }
+      if (flip) { objects.push({ t: "portal", x, y: 0, kind: "grav" }); x += 9; }   // поки кубик долетить до стелі
+      for (let i = 0; i < part.n; i++) { const c = pick(); c.f(makeApi(objects, flip, x, k), x); x += Math.round(c.w * k) + restW(); }
+      if (flip) { objects.push({ t: "portal", x, y: 0, kind: "norm" }); x += 9; }
     } else if (part.t === "ship") {
       objects.push({ t: "portal", x, y: 0, kind: "ship" }); x += 5;
       const g = part.gap || gap;
