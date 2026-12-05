@@ -1,7 +1,7 @@
 // «Запам'ятовувач» гри (service worker): коли інтернет є — зберігає всі файли гри на телефоні,
 // коли інтернету нема — віддає їх із пам'яті. Тож гра відкривається й без інтернету.
 // Нову версію гри він теж підхоплює: спершу пробує інтернет, а з пам'яті бере лише якщо інтернету нема.
-const CACHE = "night-tower-v12";
+const CACHE = "night-tower-v13";
 const CORE = ["./", "index.html", "style.css", "manifest.json", "icon-192.png", "icon-512.png",
   "js/main.js", "js/engine.js", "js/config.js", "js/meta.js", "js/assets.js",
   // друга гра — «Стрибок у ритмі»
@@ -41,7 +41,8 @@ self.addEventListener("fetch", e => {
   if (!ours) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const fromNet = fetch(req).then(res => {
+    // свої файли — завжди перепитуємо сервер (no-cache), інакше браузер до 10 хв віддає старі рівні з власного кешу
+    const fromNet = (url.origin === self.location.origin ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req)).then(res => {
       if (res && (res.ok || res.type === "opaque")) {
         const key = url.origin === self.location.origin ? pageKey(url) : req.url;
         cache.put(new Request(new URL(key, self.location.href)), res.clone());
