@@ -48,13 +48,13 @@ export function newRun(level) {
   return {
     x: 0, y: 0, vy: 0, g: 1, mode: "cube", speed: 1,
     onGround: true, held: false, holdT: 99,
-    used: {}, padIn: {}, dead: false, won: false, t: 0, jumps: 0,
+    used: {}, padIn: {}, pads: {}, dead: false, won: false, t: 0, jumps: 0,
     events: [],   // що сталося за крок (для звуків і ефектів): jump, pad, orb, portal, land, die, win
   };
 }
 
 export function clone(s) {
-  return { ...s, used: { ...s.used }, padIn: { ...s.padIn }, events: [] };
+  return { ...s, used: { ...s.used }, padIn: { ...s.padIn }, pads: { ...s.pads }, events: [] };
 }
 
 export function progress(s, level) {
@@ -142,7 +142,7 @@ export function step(s, level, held) {
       const hy = o.down ? o.y + 0.7 : o.y;
       if (overlap(s.x, s.y, 1, 1, o.x, hy, 1, 0.3)) {
         if (!s.padIn[o.id]) {
-          s.padIn[o.id] = true; s.vy = W.PAD_V * (o.down ? -1 : 1); s.onGround = false; s.events.push("pad");
+          s.padIn[o.id] = true; s.pads[o.id] = true; s.vy = W.PAD_V * (o.down ? -1 : 1); s.onGround = false; s.events.push("pad");
         }
       } else delete s.padIn[o.id];
     } else if (o.t === "orb" && s.mode === "cube" && !s.used[o.id]) {
@@ -173,8 +173,11 @@ export function step(s, level, held) {
  * Шукає, як пройти рівень (для тестів і перевірки рівнів): рішення «тримати/відпустити» кожні 0,05 с.
  * Повертає { ok, path, maxX } — path = масив true/false для кожного рішення.
  */
-export function solve(level, { stepsPer = 12, preferHold = false } = {}) {
+export function solve(level, { stepsPer = 12, preferHold = false, strict = false } = {}) {
   prepare(level);
+  // strict — «як задумано»: не можна оминути жоден батут і жодне кільце (людина не вгадає хитрих обхідних стрибків)
+  const must = strict ? level.objects.filter(o => o.t === "pad" || o.t === "orb").sort((a, b) => a.x - b.x) : [];
+  const missed = c => { for (const o of must) { if (o.x + 1.5 > c.x) return false; if (!(o.t === "pad" ? c.pads[o.id] : c.used[o.id])) return true; } return false; };
   const seen = new Set();
   let maxX = 0;
   const order = preferHold ? [true, false] : [false, true];
@@ -189,7 +192,7 @@ export function solve(level, { stepsPer = 12, preferHold = false } = {}) {
     for (let k = 0; k < stepsPer && !c.dead && !c.won; k++) step(c, level, h);
     maxX = Math.max(maxX, c.x);
     if (c.won) return { ok: true, path: pathOf({ h, up: top.node }), maxX };
-    if (c.dead) continue;
+    if (c.dead || (strict && missed(c))) continue;
     const key = `${top.d}:${Math.round(c.x * 4)}:${Math.round(c.y * 16)}:${Math.round(c.vy * 2)}:${c.g}:${c.mode}:${c.onGround ? 1 : 0}:${h ? 1 : 0}:${Object.keys(c.used).length}`;
     if (seen.has(key)) continue;
     seen.add(key);

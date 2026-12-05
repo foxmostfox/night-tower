@@ -99,11 +99,12 @@ export const LEVELS = [
   {
     id: "pereverten", name: "Перевертень", stars: 3, hue: 260, bpm: 152, blockLook: "brick",
     music: { root: 39, prog: [0, 3, 6, 4], seed: 10 },
-    ...generate({ seed: 1, rest: [1, 3], tier: 1, plan: [{ t: "cube", n: 3 }, { t: "grav", n: 5 }, { t: "cube", n: 3 }, { t: "grav", n: 5 },
+    ...generate({ seed: 2, rest: [1, 3], plan: [{ t: "cube", n: 3 }, { t: "grav", n: 5 }, { t: "cube", n: 3 }, { t: "grav", n: 5 },
       { t: "speed", v: 1.1 }, { t: "cube", n: 3 }, { t: "grav", n: 4 }] }),
   },
   // Два найважчі рівні зібрано зі своїх шматочків (rhythm/js/gen.js). Плани й зерна підібрано
-  // інструментом tools/rhythm-pick.mjs: «Гроза» — найвужче вікно 83 мс, «Безодня» — 75 мс.
+  // інструментом tools/rhythm-pick.mjs: Перевірено tools/rhythm-human.mjs: «Гроза» проходиться з допуском 60 мс (але не 100),
+  // «Безодня» — з допуском 40 мс (але не 60).
   {
     id: "groza", name: "Гроза", stars: 4, hue: 190, bpm: 160, music: { root: 40, prog: [0, 5, 6, 4], seed: 4 },
     ...generate({ seed: 20, rest: [1, 2], tier: 1, only: ["spike", "orb", "pillar", "slab", "block"], plan: [{ t: "cube", n: 6 }, { t: "speed", v: 1.15 }, { t: "cube", n: 5 },
@@ -111,7 +112,7 @@ export const LEVELS = [
   },
   {
     id: "bezodnia", name: "Безодня", stars: 5, hue: 330, bpm: 172, music: { root: 38, prog: [0, 6, 5, 3], seed: 5 },
-    ...generate({ seed: 21, rest: [0, 1], tier: 2, only: ["spike", "orb", "pillar", "slab", "block"], plan: [{ t: "cube", n: 5 }, { t: "speed", v: 1.25 }, { t: "cube", n: 5 },
+    ...generate({ seed: 9, rest: [1, 2], tier: 2, only: ["spike", "orb", "pillar", "slab", "block"], plan: [{ t: "cube", n: 5 }, { t: "speed", v: 1.25 }, { t: "cube", n: 5 },
       { t: "grav", n: 6 }, { t: "ship", n: 14, gap: 3 }, { t: "cube", n: 6 }, { t: "grav", n: 5 }, { t: "cube", n: 7 }] }),
   },
   // 🧪 Тестовий «Полігон»: перевірити фізику — стовпчики-сходинки, потім 3 шипи (нормально) і 4 шипи (дуже важко).
