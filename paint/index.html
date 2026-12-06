@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Битва фарбою</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#3b1a78">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <button id="pauseBtn" class="icon hidden" aria-label="Пауза">⏸</button>
+
+  <div id="menu" class="screen">
+    <div class="box">
+      <div class="top">
+        <button id="hubBtn" class="icon" aria-label="Інші ігри">🛡️</button>
+        <button id="muteBtn" class="icon" aria-label="Звук">🔊</button>
+      </div>
+      <h1><span>Битва</span> <span>фарбою</span></h1>
+      <p class="sub">Залий поле своїм кольором за 60 секунд!</p>
+      <h3>Скільки вас?</h3>
+      <div id="humans" class="row"></div>
+      <h3>Боти на вільні місця</h3>
+      <div id="bots" class="row"></div>
+      <p id="hint" class="sub small"></p>
+      <button id="playBtn" class="big">Грати!</button>
+      <div id="legend"></div>
+    </div>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <div class="box">
+      <h2>Пауза</h2>
+      <button id="resumeBtn" class="big">Далі</button>
+      <button id="restartBtn">Заново</button>
+      <button id="toMenuBtn">До меню</button>
+    </div>
+  </div>
+
+  <div id="end" class="screen light hidden">
+    <div class="box">
+      <h2 id="endTitle"></h2>
+      <div id="bars"></div>
+      <p id="endInfo" class="sub small"></p>
+      <button id="againBtn" class="big">Ще раз!</button>
+      <button id="endMenuBtn">До меню</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
