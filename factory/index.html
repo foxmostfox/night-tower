@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#2b2f3a'); tg.setBackgroundColor?.('#2b2f3a'); } }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
+  <title>Block Factory</title>
+  <script type="module" crossorigin src="./game.js"></script>
+  <link rel="stylesheet" crossorigin href="./game.css">
+</head>
+<body>
+  <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
+  <canvas id="game"></canvas>
+
+  <!-- приціл (лише від першої особи) -->
+  <div id="crosshair"></div>
+
+  <!-- підказки керування -->
+  <div id="help">
+    <b>Block Factory</b> <span id="mode-label"></span><br />
+    <span id="help-keys"></span>
+  </div>
+
+  <!-- хотбар унизу -->
+  <div id="hotbar"></div>
+  <!-- кирка (окрема комірка: ламаєш нею, а ставиш блок із хотбара) -->
+  <div id="toast"></div>
+  <!-- гроші -->
+  <div id="money"><span class="coin"></span><span id="money-value">0</span></div>
+  <div id="clock"></div>
+  <!-- кнопки на екрані (клікаються мишкою у виді згори або коли курсор вільний; на кожній — її клавіша) -->
+  <div id="hudbtns">
+    <button data-ui="shop" title="Магазин (B)"><span class="i">🛒</span><span class="t">Магазин</span><span class="k">B</span></button>
+    <button data-ui="bag" title="Рюкзак (E)"><span class="i">🎒</span><span class="t">Рюкзак</span><span class="k">E</span></button>
+    <button data-ui="book" title="Рецепти: у що можна перетворити блок і якою машиною (K)"><span class="i">📖</span><span class="t">Рецепти</span><span class="k">K</span></button>
+    <button data-ui="cam" title="Камера: від першої особи ↔ згори (V)"><span class="i">🎥</span><span class="t">Камера</span><span class="k">V</span></button>
+    <button data-ui="photo" title="Фоторежим: вільна мишка й камера, без кнопок на екрані (P)"><span class="i">📷</span><span class="t">Фото</span><span class="k">P</span></button>
+    <button data-ui="help" title="Показати / сховати підказки (H)"><span class="i">❓</span><span class="t">Підказки</span><span class="k">H</span></button>
+    <button data-ui="menu" title="Меню: світи й налаштування (Esc)"><span class="i">☰</span><span class="t">Меню</span><span class="k">Esc</span></button>
+  </div>
+  <div id="marker"></div>
+
+  <!-- підказка біля дверей магазину -->
+  <div id="hint" class="hidden"></div>
+  <div id="photohint">📷 Фоторежим · тягни мишкою — оглядатись · WASD — летіти · Пробіл / Shift — вгору / вниз · колесо — зум · P або Esc — вийти</div>
+
+  <!-- світи-збереження -->
+  <div id="worlds" class="ui hidden">
+    <div class="win shop-win">
+      <div class="shop-head"><span class="title">🌍 Мої світи</span><button data-w="close" class="x">✕</button></div>
+      <div class="shop-where">Кожен світ зберігається окремо: ділянка, машини, гроші, рюкзак, кирка, відкриті гілки.</div>
+      <div class="w-list shop-body"></div>
+      <div class="row new-row"><input id="new-name" placeholder="Назва нового світу" maxlength="30"><button data-w="new">+ Створити</button></div>
+    </div>
+  </div>
+  <!-- налаштування -->
+  <div id="settings" class="ui hidden">
+    <div class="win">
+      <div class="shop-head"><span class="title">⚙️ Налаштування</span><button data-s="close" class="x">✕</button></div>
+      <label class="set"><input id="set-sound" type="checkbox"> 🔊 Звуки</label>
+      <label class="set">Гучність <input id="set-vol" type="range" min="0" max="1" step="0.05"> <b id="vol-val"></b></label>
+      <label class="set">Чутливість мишки <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1"> <b id="sens-val"></b></label>
+      <label class="set"><input id="set-help" type="checkbox"> Показувати підказки зліва вгорі</label>
+      <label class="set"><input id="set-marker" type="checkbox"> 🛒 Показувати, де магазин (мітка на екрані)</label>
+      <label class="set"><input id="set-night" type="checkbox"> 🌙 День і ніч (вимкни — і завжди буде день)</label>
+      <div class="set"><button data-s="save" class="save-btn">💾 Зберегти зараз</button></div>
+    </div>
+  </div>
+
+  <!-- рюкзак (Tab) -->
+  <div id="backpack" class="ui hidden">
+    <div class="win">
+      <button class="x bag-x" data-bag="close">✕</button>
+      <div class="title">🎒 Рюкзак <span class="tip">безмежний · клік — взяти / покласти · Shift+клік — перекласти · потягни за вікно — викинути все</span></div>
+      <div class="bag-grid grid"></div>
+      <div class="sub-title">Хотбар</div>
+      <div class="bar-grid grid"></div>
+    </div>
+  </div>
+  <div id="held"></div>
+
+  <!-- магазин (B: біля дверей — звичайні ціни, деінде +20%) -->
+  <div id="recipes" class="ui hidden">
+    <div class="sh2 rb2">
+      <div class="sh2-head"><span class="sh2-title">Рецепти:</span><span class="shop-where">дерево технологій: стрілка — у що перетворюється, на стрілці — машина. Клікни предмет!</span><button data-act="close" class="sh2-x">✕</button></div>
+      <div class="rb-body"><div class="rb-tree"></div><div class="rb-info"></div></div>
+    </div>
+  </div>
+
+  <!-- фарбувальник: вибір кольору (ПКМ по машині) -->
+  <div id="dyemenu" class="ui hidden">
+    <div class="sh2 dye2">
+      <div class="sh2-head"><span class="sh2-title">Колір скла:</span><button data-dye="close" class="sh2-x">✕</button></div>
+      <div class="dye-grid"></div>
+    </div>
+  </div>
+
+  <div id="shop" class="ui hidden">
+    <div class="sh2">
+      <div class="sh2-head">
+        <span class="sh2-title">Магазин:</span>
+        <span class="shop-where"></span>
+        <span class="sh2-cash">Гроші: <b class="shop-money">0</b></span>
+        <button data-act="close" class="sh2-x">✕</button>
+      </div>
+      <div class="sh2-main">
+        <div class="shop-body"></div>
+        <div class="sh2-side"></div>
+      </div>
+      <div class="sh2-bar"></div>
+      <div class="shop-msg"></div>
+    </div>
+  </div>
+
+  <!-- стартовий екран / пауза -->
+  <div id="overlay">
+    <div class="panel">
+      <h1>Block Factory</h1>
+      <p class="sub">Будуй фабрику з кубиків на своєму острові</p>
+      <div class="world-line">🌍 <b id="world-name"></b></div>
+      <button id="play" disabled>Завантаження…</button>
+      <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="btn-worlds" class="small">🌍 Світи</button><button id="btn-settings" class="small">⚙️ Налаштування</button></div>
+      <div id="saved-at"></div>
+      <div class="keys keys-touch">
+        <div><b>Зліва</b> — джойстик, <b>справа</b> — оглядатись</div>
+        <div><b>Велика кнопка</b>: кирка ламає (тримай), блок — ставиться</div>
+        <div>🔄 повернути · 📤 викинути · ⤴️ стрибок · 🎥 вид згори</div>
+        <div class="goal">Старт: 💰100 і 🎁 продавач. Купи воду, лаву, добувач і датчики — збудуй першу ферму каменю!</div>
+      </div>
+      <div class="keys keys-mouse">
+        <div><b>WASD</b> ходити · <b>Пробіл</b> стрибок · <b>Shift</b> біг</div>
+        <div><b>Ліва кнопка</b> (тримати) ламати киркою · <b>Права</b> ставити</div>
+        <div>На старті в тебе <b>Базова кирка</b> — кращі продаються в магазині</div>
+        <div><b>1–9</b> / колесо — вибір блока · <b>V</b> камера згори ↔ від першої особи</div>
+        <div><b>R</b> повернути машину · <b>Q</b> викинути блок (наприклад, на конвеєр)</div>
+        <div><b>E</b> / <b>Tab</b> рюкзак · <b>B</b> магазин (біля дверей у містечку — дешевше, деінде +20% за доставку)</div>
+        <div><b>Esc</b> — меню: світи й налаштування (там можна вимкнути ніч)</div>
+        <div class="goal">Старт: 💰100 і 🎁 продавач у рюкзаку. Купи воду, лаву, добувач і датчики — збудуй першу ферму каменю!</div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
