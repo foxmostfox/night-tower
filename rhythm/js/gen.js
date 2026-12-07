@@ -69,7 +69,7 @@ export function generate({ seed, length, plan, rest = [2, 4], gap = 4, tier = 0,
       for (let i = 0; i < part.n; i++) { const c = pick(); c.f(makeApi(objects, flip, x, k), x); x += Math.round(c.w * k) + restW(); }
       if (flip) { objects.push({ t: "portal", x, y: 0, kind: "norm" }); x += 9; }
     } else if (part.t === "ship") {
-      objects.push({ t: "portal", x, y: 0, kind: "ship" }); x += 5;
+      objects.push({ t: "portal", x, y: 0, kind: "ship" }); x += Math.round(9 * k);   // щоб ракета встигла піднятися до входу в коридор
       const g = part.gap || gap;
       let c = Math.floor((W.H - g) / 2), last = 0;
       for (let i = 0; i < part.n; i++) {
@@ -84,7 +84,7 @@ export function generate({ seed, length, plan, rest = [2, 4], gap = 4, tier = 0,
         const nc = Math.max(1, Math.min(W.H - g - 1, c + d));
         last = nc - c; c = nc;
       }
-      x += 3; objects.push({ t: "portal", x, y: 0, kind: "cube" }); x += 5;
+      x += 3; objects.push({ t: "portal", x, y: 0, kind: "cube" }); x += Math.round(12 * k);   // кубик випадає з ракети з будь-якої висоти: встигнути впасти, побачити й стрибнути
     } else if (part.t === "speed") {
       objects.push({ t: "portal", x, y: 0, kind: "speed", v: part.v }); x += 3; k = part.v;
     }
