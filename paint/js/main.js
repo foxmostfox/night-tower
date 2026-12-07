@@ -24,10 +24,11 @@ const TAU = Math.PI * 2;
 
 // ---------- збереження ----------
 const KEY = "pb_save_v1";
-let save = { games: 0, best: 0, humans: 2, bots: "normal", muted: false };
+// foes — боти (null = без ботів, так і за замовчуванням); best — рекорд проти ботів, bestSolo — сам на полі
+let save = { games: 0, best: 0, bestSolo: 0, humans: 2, foes: null, muted: false };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 if (![1, 2, 3, 4].includes(save.humans)) save.humans = 2;
-if (!["easy", "normal", "hard", null].includes(save.bots)) save.bots = "normal";
+if (!["easy", "normal", "hard", null].includes(save.foes)) save.foes = null;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 setMuted(save.muted);
 
@@ -82,39 +83,39 @@ function finish() {
   mode = "end"; sounds.end(); sticks.clear();
   try { tg?.HapticFeedback?.notificationOccurred("success"); } catch {}
   const r = ranking(g), top = r.filter(x => x.place === 1);
+  const alone = g.players.length === 1, best = alone ? "bestSolo" : "best";   // без суперників — окремий рекорд і без кубків
   save.games++;
-  const mine = Math.floor(percent(g, 0)), record = save.humans === 1 && mine > save.best;
-  if (record) save.best = mine;
+  const mine = Math.floor(percent(g, 0)), record = save.humans === 1 && mine > save[best];
+  if (record) save[best] = mine;
   store();
-  if (top.length === 1) wins[top[0].i]++;
-  $("endTitle").textContent = top.length > 1 ? "Нічия!" : `${COLORS[top[0].i].name} переміг!`;
+  if (top.length === 1 && !alone) wins[top[0].i]++;
+  $("endTitle").textContent = alone ? `Залито ${mine}%!` : top.length > 1 ? "Нічия!" : `${COLORS[top[0].i].name} переміг!`;
   $("endTitle").style.color = top.length > 1 ? "#fff" : COLORS[top[0].i].hi;
   $("bars").innerHTML = r.map(x => `<div class="res"><i style="background:${COLORS[x.i].c}"></i>
-    <b><span>${x.place}. ${COLORS[x.i].name}${x.bot ? " 🤖" : ""}${wins[x.i] ? ` · 🏆 ${wins[x.i]}` : ""}</span><span>${x.pct.toFixed(1)}%</span></b></div>`).join("");
-  $("endInfo").textContent = record ? `Новий рекорд наодинці: ${mine}%!` : save.humans === 1 ? `Твій рекорд: ${save.best}%` : "";
+    <b><span>${alone ? "" : `${x.place}. `}${COLORS[x.i].name}${x.bot ? " 🤖" : ""}${wins[x.i] ? ` · 🏆 ${wins[x.i]}` : ""}</span><span>${x.pct.toFixed(1)}%</span></b></div>`).join("");
+  $("endInfo").textContent = save.humans > 1 ? "" : `${record ? "Новий рекорд" : "Твій рекорд"} ${alone ? "без ботів" : "проти ботів"}: ${save[best]}%`;
   for (let k = 0; k < 140; k++) confetti.push({ x: Math.random() * W, y: -Math.random() * H, vy: 90 + Math.random() * 160,
     a: Math.random() * TAU, s: 5 + Math.random() * 7, c: top.length > 1 ? COLORS[k % 4].c : k % 3 ? COLORS[top[0].i].c : "#fff" });
   show("end");
   const bars = $("bars").querySelectorAll("i");
-  requestAnimationFrame(() => requestAnimationFrame(() => bars.forEach((b, k) => { b.style.width = `${(100 * r[k].cells) / (r[0].cells || 1)}%`; })));
+  requestAnimationFrame(() => requestAnimationFrame(() => bars.forEach((b, k) => { b.style.width = `${alone ? r[k].pct : (100 * r[k].cells) / (r[0].cells || 1)}%`; })));
 }
 
 // ---------- меню ----------
-const botLevel = () => (save.humans === 4 ? null : save.humans === 1 && !save.bots ? "normal" : save.bots);
+const botLevel = () => (save.humans === 4 ? null : save.foes);
 function drawMenu() {
   $("humans").innerHTML = [1, 2, 3, 4].map(n => `<button data-n="${n}" class="${n === save.humans ? "on" : ""}" aria-pressed="${n === save.humans}">${n}
     <span class="dots">${COLORS.slice(0, n).map(c => `<i style="background:${c.c}"></i>`).join("")}</span></button>`).join("");
-  const opts = [[null, "Без ботів"], ["easy", "Легкі"], ["normal", "Звичайні"], ["hard", "Злі"]]
-    .filter(([b]) => b || save.humans > 1);
+  const opts = [[null, "Без ботів"], ["easy", "Легкі"], ["normal", "Звичайні"], ["hard", "Злі"]];
   $("bots").innerHTML = opts.map(([b, t]) => `<button data-b="${b || ""}" class="${b === botLevel() ? "on" : ""}" aria-pressed="${b === botLevel()}" ${save.humans === 4 ? "disabled style='opacity:.4'" : ""}>${t}</button>`).join("");
-  $("hint").textContent = [, "Тягни пальцем будь-де, і твоя крапля побіжить.",
+  $("hint").textContent = [, botLevel() ? "Тягни пальцем будь-де, і твоя крапля побіжить." : "Ти сам на полі. Залий якнайбільше й побий свій рекорд!",
     "Сядьте один навпроти одного. У кожного свій бік екрана.",
     "Двоє з одного боку, третій навпроти.",
     "По двоє з кожного боку. У кожного свій кут."][save.humans];
   $("muteBtn").textContent = save.muted ? "🔇" : "🔊";
 }
 $("humans").onclick = e => { const b = e.target.closest("button"); if (b) { save.humans = +b.dataset.n; store(); resize(); drawMenu(); } };
-$("bots").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { save.bots = b.dataset.b || null; store(); drawMenu(); } };
+$("bots").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { save.foes = b.dataset.b || null; store(); drawMenu(); } };
 $("muteBtn").onclick = () => { save.muted = !save.muted; setMuted(save.muted); store(); drawMenu(); };
 $("hubBtn").onclick = () => { location.href = "../hub/" + location.search; };
 $("playBtn").onclick = $("againBtn").onclick = $("restartBtn").onclick = start;

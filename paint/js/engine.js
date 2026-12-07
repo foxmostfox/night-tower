@@ -194,7 +194,8 @@ export function step(g) {
       if (g.map.some(o => Math.hypot(o.x - x, o.y - y) < o.r + 6)) continue;
       if (g.players.some(p => Math.hypot(p.x - x, p.y - y) < 14)) continue;
       if (g.items.some(o => Math.hypot(o.x - x, o.y - y) < 12)) continue;
-      g.items.push({ x, y, type: ITEMS[Math.floor(g.rnd() * ITEMS.length)], born: g.t });
+      const types = g.players.length > 1 ? ITEMS : ITEMS.filter(q => q !== "freeze");   // наодинці морозити нікого
+      g.items.push({ x, y, type: types[Math.floor(g.rnd() * types.length)], born: g.t });
       break;
     }
   }
