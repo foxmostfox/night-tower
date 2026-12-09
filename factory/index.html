@@ -7,7 +7,7 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#2b2f3a'); tg.setBackgroundColor?.('#2b2f3a'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Block Factory</title>
-  <script type="module" crossorigin src="./game.js?v=CFv3N8P4"></script>
+  <script type="module" crossorigin src="./game.js?v=DpUxUmSJ"></script>
   <link rel="stylesheet" crossorigin href="./game.css?v=CEsoqN9-">
 </head>
 <body>
@@ -53,7 +53,7 @@
       <div class="shop-where">Кожен світ зберігається окремо: ділянка, машини, гроші, рюкзак, кирка, відкриті гілки.</div>
       <div class="w-list shop-body"></div>
       <div class="row new-row"><input id="new-name" placeholder="Назва нового світу" maxlength="30"><button data-w="new">+ Створити</button></div>
-      <div class="row new-row"><button data-w="newtest" class="test-btn">🧪 Пробний світ — безлімітні гроші</button></div>
+      <div id="test-row" class="row new-row hidden"><button data-w="newtest" class="test-btn">🧪 Пробний світ — безлімітні гроші (лише на цьому комп'ютері)</button></div>
     </div>
   </div>
   <!-- налаштування -->
