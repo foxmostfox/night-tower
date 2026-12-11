@@ -7,8 +7,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#2b2f3a'); tg.setBackgroundColor?.('#2b2f3a'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Block Factory</title>
-  <script type="module" crossorigin src="./game.js?v=NgW8IvQk"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=T6Py7FoZ">
+  <script type="module" crossorigin src="./game.js?v=C_NASUkX"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=Cym-Wol_">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -54,6 +54,13 @@
       <div class="shop-where">Кожен світ зберігається окремо: ділянка, машини, гроші, рюкзак, кирка, відкриті гілки.</div>
       <div class="w-list shop-body"></div>
       <div class="row new-row"><input id="new-name" placeholder="Назва нового світу" maxlength="30"><button data-w="new">+ Створити</button></div>
+    </div>
+  </div>
+  <!-- гра вдвох -->
+  <div id="friends" class="ui hidden">
+    <div class="win">
+      <div class="shop-head"><span class="title">👥 Грати з другом</span><button data-f="close" class="x">✕</button></div>
+      <div class="f-body"></div>
     </div>
   </div>
   <!-- налаштування -->
@@ -123,7 +130,8 @@
       <p class="sub">Будуй фабрику з кубиків на своєму острові</p>
       <div class="world-line">🌍 <b id="world-name"></b></div>
       <button id="play" disabled>Завантаження…</button>
-      <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="btn-worlds" class="small">🌍 Світи</button><button id="btn-settings" class="small">⚙️ Налаштування</button></div>
+      <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="btn-worlds" class="small">🌍 Світи</button><button id="btn-friends" class="small">👥 Грати з другом</button><button id="btn-settings" class="small">⚙️ Налаштування</button></div>
+      <div id="mp-status" class="hidden"></div>
       <div id="saved-at"></div>
       <div class="keys keys-touch">
         <div><b>Зліва</b> — джойстик, <b>справа</b> — оглядатись</div>
