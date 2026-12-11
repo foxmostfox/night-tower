@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#3f7bd8'); tg.setBackgroundColor?.('#3f7bd8'); } }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
+  <title>Небесний острів</title>
+  <script type="module" crossorigin src="./game.js?v=DxWcUicv"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=D_LJy0lN">
+</head>
+<body>
+  <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
+  <canvas id="game"></canvas>
+  <div id="cross">+</div>
+  <div id="prog"><div></div></div>
+  <div id="bars">
+    <div class="bar hp"><span>❤️</span><div><i></i></div><b></b></div>
+    <div class="bar food"><span>🍗</span><div><i></i></div><b></b></div>
+    <div id="days"></div>
+  </div>
+  <div id="top-right"><div id="money"><span class="coin"></span><b>0</b></div><div id="clock"></div></div>
+  <div id="tut" class="hidden"></div>
+  <div id="hint" class="hidden"></div>
+  <div id="toasts"></div>
+  <div id="arrow" class="hidden">▼</div>
+  <div id="hotbar"></div>
+  <div id="sidebtns">
+    <button data-a="bag" title="Рюкзак (Tab)"><span class="i">🎒</span><span class="k">Tab</span></button>
+    <button data-a="eat" title="Їсти ягоди (F)"><span class="i">🍓</span><span class="k">F</span></button>
+    <button data-a="heal" title="Лікуватись (H)"><span class="i">🩹</span><span class="k">H</span></button>
+    <button data-a="menu" title="Меню (Esc)"><span class="i">≡</span><span class="k">Esc</span></button>
+  </div>
+  <div id="touch" class="hidden">
+    <div id="joy"><div></div></div>
+    <button id="t-jump">⬆️</button><button id="t-hit">⛏️</button><button id="t-use">✋</button>
+  </div>
+  <div id="shop" class="win hidden"></div>
+  <div id="bag" class="win hidden"></div>
+  <div id="dead" class="win hidden"></div>
+  <div id="overlay">
+    <div class="panel">
+      <h1>☁️ Небесний острів</h1>
+      <p class="sub">Твій острів висить у небі. Добувай, продавай, розширюй — і переживи ніч!</p>
+      <div class="best" id="best"></div>
+      <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big">▶️ Грати</button></div>
+      <div class="menu-btns"><button id="snd" class="small"></button><button id="newgame" class="small">🔄 Почати заново</button></div>
+      <div class="keys">
+        <b>WASD</b> ходити · <b>Пробіл</b> стрибок · <b>Shift</b> біг · <b>Миша</b> дивитися<br>
+        <b>Ліва кнопка</b> (тримати) — ламати / бити · <b>1–5</b> інструменти<br>
+        <b>E</b> або <b>права кнопка</b> — верстак, прилавок, поставити плитку<br>
+        <b>F</b> їсти · <b>H</b> лікуватись · <b>Tab</b> рюкзак · <b>Esc</b> меню
+      </div>
+    </div>
+  </div>
+  <pre id="test" class="hidden"></pre>
+</body>
+</html>
