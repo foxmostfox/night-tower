@@ -7,8 +7,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#2b2f3a'); tg.setBackgroundColor?.('#2b2f3a'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Block Factory</title>
-  <script type="module" crossorigin src="./game.js?v=BH41CRFO"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=h-bPiUz6">
+  <script type="module" crossorigin src="./game.js?v=DNko3hfv"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=T6Py7FoZ">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -30,6 +30,7 @@
   <!-- гроші -->
   <div id="money"><span class="coin"></span><span id="money-value">0</span></div>
   <div id="clock"></div>
+  <div id="rate" class="hidden"></div>
   <!-- кнопки на екрані (клікаються мишкою у виді згори або коли курсор вільний; на кожній — її клавіша) -->
   <div id="hudbtns">
     <button data-ui="shop" title="Магазин (B)"><span class="i">🛒</span><span class="t">Магазин</span><span class="k">B</span></button>
