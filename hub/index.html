@@ -39,6 +39,9 @@
   <script>
     // Меню ігор. Щоб додати нову гру — допиши її сюди (адреса — тека гри на сайті).
     const GAMES = [
+      { name: "Block Factory", icon: "🏭", color: "#ffd25a", url: "../factory/",
+        text: "3D-фабрика з кубиків! Став добувачі, конвеєри й машини, продавай і відкривай нові гілки. Краще тримати телефон боком.",
+        stat: () => { const w = read("bf.worlds"); return w?.length ? `🌍 світів: ${w.length} · 💰 ${Math.max(...w.map(x => x.money || 0)).toLocaleString("uk")}` : "🆕 Нова гра!"; } },
       { name: "Нічна вежа", icon: "🏰", color: "#8b7bff", url: "../",
         text: "Ніч, привид і 30 секунд, щоб сховатися. Качай ліжко, став турелі, протримайся до світанку!",
         stat: () => { const s = read("nt_save_v1"); return s ? `💎 ${s.crystals || 0} · пройдено ночей: ${(s.cleared || []).length} з 7` : ""; } },
@@ -49,9 +52,6 @@
       { name: "Битва фарбою", icon: "🎨", color: "#ff5fa2", url: "../paint/",
         text: "1–4 гравці на одному екрані! Залий поле своїм кольором за 60 секунд. Бомби, лід і великий пензель!",
         stat: () => { const s = read("pb_save_v1"); return s?.games ? `🎨 боїв: ${s.games} · рекорд наодинці: ${s.best || 0}%` : "👥 Клич друзів!"; } },
-      { name: "Block Factory", icon: "🏭", color: "#ffd25a", url: "../factory/",
-        text: "3D-фабрика з кубиків! Став добувачі, конвеєри й машини, продавай і відкривай нові гілки. Краще тримати телефон боком.",
-        stat: () => { const w = read("bf.worlds"); return w?.length ? `🌍 світів: ${w.length} · 💰 ${Math.max(...w.map(x => x.money || 0)).toLocaleString("uk")}` : "🆕 Нова гра!"; } },
     ];
     function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
     const tg = window.Telegram?.WebApp;
