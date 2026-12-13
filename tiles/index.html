@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b7fe6'); tg.setBackgroundColor?.('#1b7fe6'); } }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
+  <title>Плитки в небі</title>
+  <script type="module" crossorigin src="./game.js?v=DghcA9hr"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=B67ZTQMD">
+</head>
+<body>
+  <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
+  <canvas id="game"></canvas>
+  <div id="cross"></div>
+  <div id="task"></div>
+  <div id="money"></div>
+  <div id="hint"></div>
+  <div id="floats"></div>
+  <div id="hotbar"></div>
+  <button id="pause" aria-label="Меню"></button>
+  <div id="touch" class="hidden"><div id="joy"><i></i></div><button id="t-jump" aria-label="Стрибок"></button></div>
+  <div id="overlay">
+    <div id="title"></div>
+    <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big" aria-label="Грати"></button></div>
+    <div class="menu-btns"><button id="snd" class="small"></button></div>
+    <div id="keys"></div>
+  </div>
+  <pre id="test" class="hidden"></pre>
+</body>
+</html>
