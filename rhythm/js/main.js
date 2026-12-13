@@ -7,6 +7,8 @@ import * as S from "./save.js";
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 const inTelegram = !!(tg && tg.initData);
+// Кнопка «🎮 Ігри» внизу чату відкриває гру з ПОРОЖНІМ initData (так задумано в Telegram), тож для запису в рейтинг дивимось на платформу
+const canRate = !!(tg && typeof tg.sendData === "function" && tg.platform && tg.platform !== "unknown" && !tg.initDataUnsafe?.query_id);
 if (tg) {
   tg.ready(); tg.expand();
   tg.disableVerticalSwipes?.();          // щоб свайп не закривав гру
@@ -128,7 +130,7 @@ function onWin() {
   $("winInfo").innerHTML = `<b>${L.name}</b> ${"★".repeat(L.stars)}<br>` +
     (run.practice ? "А тепер спробуй без точок ◆ — у звичайному режимі!" :
       `Спроба №${run.attempt} · стрибків: ${run.runJumps} · час: ${s.t.toFixed(1)} с`);
-  const canSend = inTelegram && typeof tg.sendData === "function" && !run.practice && !L.test;   // «Полігон» не йде в рейтинг
+  const canSend = canRate && !run.practice && !L.test;   // «Полігон» не йде в рейтинг
   $("sendBtn").classList.toggle("hidden", !canSend);
   $("sendHint").classList.toggle("hidden", !canSend);
   lastSend = { game: "rhythm", level: L.id, attempts: run.attempt, jumps: run.runJumps, seconds: Math.round(s.t) };
