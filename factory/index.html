@@ -7,7 +7,7 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#2b2f3a'); tg.setBackgroundColor?.('#2b2f3a'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Block Factory</title>
-  <script type="module" crossorigin src="./game.js?v=Cg9Ml4jK"></script>
+  <script type="module" crossorigin src="./game.js?v=BV849RYA"></script>
   <link rel="stylesheet" crossorigin href="./game.css?v=DaJTjeSX">
 </head>
 <body>
@@ -130,7 +130,7 @@
       <p class="sub">Будуй фабрику з кубиків на своєму острові</p>
       <div class="world-line">🌍 <b id="world-name"></b></div>
       <button id="play" disabled>Завантаження…</button>
-      <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="btn-worlds" class="small">🌍 Світи</button><button id="btn-friends" class="small">👥 Грати з другом</button><button id="btn-settings" class="small">⚙️ Налаштування</button></div>
+      <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="btn-worlds" class="small">🌍 Світи</button><button id="btn-friends" class="small">👥 Грати з другом</button><button id="btn-settings" class="small">⚙️ Налаштування</button><button id="btn-rate" class="small hidden">🏆 Записати в рейтинг</button></div>
       <div id="mp-status" class="hidden"></div>
       <div id="saved-at"></div>
       <div class="keys keys-touch">
