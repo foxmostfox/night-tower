@@ -7,8 +7,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#3f7bd8'); tg.setBackgroundColor?.('#3f7bd8'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Небесний острів</title>
-  <script type="module" crossorigin src="./game.js?v=DxWcUicv"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=D_LJy0lN">
+  <script type="module" crossorigin src="./game.js?v=Dr5SiaS_"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=BzPzc86d">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -45,7 +45,7 @@
       <p class="sub">Твій острів висить у небі. Добувай, продавай, розширюй — і переживи ніч!</p>
       <div class="best" id="best"></div>
       <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big">▶️ Грати</button></div>
-      <div class="menu-btns"><button id="snd" class="small"></button><button id="newgame" class="small">🔄 Почати заново</button></div>
+      <div class="menu-btns"><button id="snd" class="small"></button><button id="newgame" class="small">🔄 Почати заново</button><button id="rate" class="small hidden">🏆 Записати в рейтинг</button></div>
       <div class="keys">
         <b>WASD</b> ходити · <b>Пробіл</b> стрибок · <b>Shift</b> біг · <b>Миша</b> дивитися<br>
         <b>Ліва кнопка</b> (тримати) — ламати / бити · <b>1–5</b> інструменти<br>
