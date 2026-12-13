@@ -7,6 +7,8 @@ import * as M from "./meta.js";
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 const inTelegram = !!(tg && tg.initData);
+// Кнопка «🎮 Ігри» внизу чату відкриває гру з ПОРОЖНІМ initData (так задумано в Telegram), тож для запису в рейтинг дивимось на платформу
+const canRate = !!(tg && typeof tg.sendData === "function" && tg.platform && tg.platform !== "unknown" && !tg.initDataUnsafe?.query_id);
 if (tg) {
   tg.ready();
   tg.expand();
@@ -460,7 +462,7 @@ function showEnd() {
   $("endStats").innerHTML = lines.join("<br>");
   const hasNext = g.mode === "survival" && g.result === "win" && g.nightNo < C.NIGHTS.length;
   $("nextBtn").classList.toggle("hidden", !hasNext);
-  const canSend = inTelegram && typeof tg.sendData === "function" && g.result !== "quit";
+  const canSend = canRate && g.result !== "quit";
   $("sendBtn").classList.toggle("hidden", !canSend);
   $("sendHint").classList.toggle("hidden", !canSend);
   lastResult = { result: g.result, mode: g.mode, night_no: g.nightNo, night: Math.floor(g.night), level: g.ghost.level,
