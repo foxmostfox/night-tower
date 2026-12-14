@@ -7,8 +7,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b7fe6'); tg.setBackgroundColor?.('#1b7fe6'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Плитки в небі</title>
-  <script type="module" crossorigin src="./game.js?v=CbPgya80"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=CDygnr_h">
+  <script type="module" crossorigin src="./game.js?v=Bp1h_npU"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=DKdWooH1">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -16,7 +16,7 @@
   <div id="cross"></div>
   <div id="task"></div>
   <div id="money"></div>
-  <div id="bars"><div id="hp" class="bar"></div><div id="food" class="bar"></div></div>
+  <div id="bars"><div id="hp" class="bar"></div><div id="food" class="bar"></div><div id="clock"></div></div>
   <button id="invb" aria-label="Інвентар"><svg viewBox="0 0 24 24"><path d="M7 7V5a5 5 0 0 1 10 0v2h2v14H5V7zm2 0h6V5a3 3 0 0 0-6 0zM7 13h10v-2H7z" fill="#fff"/></svg></button>
   <button id="mag" class="hidden"></button>
   <div id="toasts"></div>
