@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="../rank.js"></script>
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b7fe6'); tg.setBackgroundColor?.('#1b7fe6'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Плитки в небі</title>
-  <script type="module" crossorigin src="./game.js?v=CftFUGUP"></script>
+  <script type="module" crossorigin src="./game.js?v=DRUxM5S_"></script>
   <link rel="stylesheet" crossorigin href="./game.css?v=DqHjzbTg">
 </head>
 <body>
@@ -32,7 +33,7 @@
   <div id="overlay">
     <div id="title"></div>
     <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big" aria-label="Грати"></button></div>
-    <div class="menu-btns"><button id="snd" class="small"></button><button id="rate" class="small hidden">🏆 Записати в рейтинг</button></div>
+    <div class="menu-btns"><button id="snd" class="small"></button><button id="nick" class="small hidden"></button><button id="rate" class="small hidden">🏆 Записати в рейтинг</button></div>
     <div id="keys"></div>
   </div>
   <pre id="test" class="hidden"></pre>
