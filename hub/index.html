@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Бомбосховище</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="../rank.js"></script>
   <meta name="theme-color" content="#101214">
   <style>
     :root { --bg: #101214; --card: #1b1f24; --text: #f2f4f6; --muted: #9aa3ad; --gold: #ffd84d; }
@@ -26,6 +27,8 @@
     .game .stat { margin-top: 10px; font-size: 13px; color: var(--gold); min-height: 17px; }
     .game .play { margin-top: 12px; width: 100%; border: 0; border-radius: 12px; padding: 12px; font: inherit;
       font-weight: 700; font-size: 17px; color: #08110c; background: var(--c); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+    #nick { margin-top: 12px; border: 2px solid #4fc3ff; border-radius: 999px; padding: 8px 16px; background: #16202a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    #norank { margin: 10px auto 0; max-width: 340px; color: var(--gold); font-size: 13px; }
     .soon { text-align: center; color: var(--muted); font-size: 13px; margin-top: 18px; }
   </style>
 </head>
@@ -33,6 +36,8 @@
   <header>
     <h1>🛡️ Бомбосховище</h1>
     <p class="sub">Обирай, у що пограти</p>
+    <button id="nick" hidden></button>
+    <p id="norank" hidden>Щоб потрапити в рейтинг, напиши боту <b>/start</b> і відкрий ігри новою кнопкою.</p>
   </header>
   <div class="games" id="games"></div>
   <p class="soon">Скоро тут буде більше ігор 🔜</p>
@@ -59,6 +64,9 @@
     function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
     const tg = window.Telegram?.WebApp;
     if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.("#101214"); tg.setBackgroundColor?.("#101214"); }
+    // нік для рейтингу; рекорди бот отримує сам (rank.js)
+    const nick = document.getElementById("nick"), showNick = () => { nick.hidden = !Rank.on(); nick.textContent = "🏆 " + (Rank.name() || "Мій нік") + " ✏️"; };
+    if (window.Rank) { showNick(); Rank.change(showNick); nick.onclick = Rank.edit; document.getElementById("norank").hidden = Rank.on() || !Rank.inTelegram; }
     const box = document.getElementById("games");
     for (const g of GAMES) {
       const el = document.createElement("div");
