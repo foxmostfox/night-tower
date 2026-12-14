@@ -8,8 +8,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b7fe6'); tg.setBackgroundColor?.('#1b7fe6'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Плитки в небі</title>
-  <script type="module" crossorigin src="./game.js?v=6Mba6wHw"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=B_4L4qM6">
+  <script type="module" crossorigin src="./game.js?v=DJOLD_ln"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=COPaF8Xg">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -33,8 +33,11 @@
   <div id="overlay">
     <div id="title"></div>
     <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big" aria-label="Грати"></button></div>
-    <div class="menu-btns"><button id="snd" class="small"></button><button id="nick" class="small hidden"></button><button id="rate" class="small hidden">🏆 Записати в рейтинг</button></div>
+    <div id="where"></div>
+    <div class="menu-btns"><button id="m-worlds" class="small" data-m="worlds" aria-label="Світи"></button><button id="m-friends" class="small" data-m="friends" aria-label="Грати з друзями"></button><button id="m-set" class="small" data-m="set" aria-label="Налаштування"></button></div>
+    <div class="menu-btns"><button id="nick" class="small hidden"></button><button id="rate" class="small hidden">🏆 Записати в рейтинг</button></div>
     <div id="keys"></div>
+    <div id="mwin" class="hidden"></div>
   </div>
   <pre id="test" class="hidden"></pre>
 </body>
