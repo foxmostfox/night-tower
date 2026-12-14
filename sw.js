@@ -1,8 +1,8 @@
 // «Запам'ятовувач» гри (service worker): коли інтернет є — зберігає всі файли гри на телефоні,
 // коли інтернету нема — віддає їх із пам'яті. Тож гра відкривається й без інтернету.
 // Нову версію гри він теж підхоплює: спершу пробує інтернет, а з пам'яті бере лише якщо інтернету нема.
-const CACHE = "night-tower-v68";
-const CORE = ["./", "index.html", "style.css", "manifest.json", "icon-192.png", "icon-512.png",
+const CACHE = "night-tower-v69";
+const CORE = ["./", "rank.js", "index.html", "style.css", "manifest.json", "icon-192.png", "icon-512.png",
   "js/main.js", "js/engine.js", "js/config.js", "js/meta.js", "js/assets.js",
   // друга гра — «Стрибок у ритмі»
   "hub/", "hub/index.html",
