@@ -22,7 +22,7 @@ const RESPAWN = 8;
 // ---------- наші роботи: їх збирають на верстаку й дають їм код ----------
 export const COST_METAL = 20;                 // робот коштує 20 металу
 export const ACC_NAME = { sword: 'МЕЧ', kit: 'АПТЕЧКА', bag: 'МІШЕЧОК', hat: 'ШАПКА', cone: 'КОНУС' };
-export const ACC_HELP = { sword: 'АТАКА Б\'Є НА 12 ЗАМІСТЬ 4', kit: 'МОЖНА ЛІКУВАЛЬНУ АУРУ', bag: 'МОЖНА ЗБИРАТИ МЕТАЛ', hat: '+80 ХП', cone: 'МОЖНА ОГЛУШАТИ' };
+export const ACC_HELP = { sword: 'АТАКА Б\'Є НА 12 ЗАМІСТЬ 4', kit: 'ЛІКУЄ ПО 15 ЗАМІСТЬ 5', bag: 'МОЖНА ЗБИРАТИ МЕТАЛ', hat: '+80 ХП', cone: 'МОЖНА ОГЛУШАТИ' };
 export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20, BUILD_CD = 10, MAX_OWN = 20;   // будівництво — раз на 10 с (слова користувача), не більше 20 наших роботів
 export const priceOf = (acc) => ({ metal: COST_METAL, bp: acc.length });   // кожен аксесуар — 1 креслення
 // функції коду (список користувача). need — без якого аксесуара не працює
@@ -46,7 +46,7 @@ export const FN = {
   build: { t: 'БУДІВНИЦТВО' },
   collect: { t: 'ЗІБРАТИ', need: 'bag' },
   stun: { t: 'ОГЛУШЕННЯ', need: 'cone' },
-  heal: { t: 'ЛІКУВАЛЬНА АУРА', need: 'kit' },
+  heal: { t: 'ЛІКУВАЛЬНА АУРА' },   // лікує гравця й наших роботів поруч (просив користувач); з аптечкою — сильніше
 };
 export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0), 0);
 
@@ -253,7 +253,7 @@ function start(g, r) {
     if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
-  else if (f === 'heal') { let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + 5); n++; } say(g, 'aura', { x: r.x, y: r.y, n }); }
+  else if (f === 'heal') { const hv = r.acc.includes('kit') ? 15 : 5; let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
   else if (f === 'build') {
     // будує робота за вибраним шаблоном (1–10) або такого самого, як він сам; платить метал і креслення зі складу гравця
     const t = node?.n != null ? g.tpl[node.n] : r;

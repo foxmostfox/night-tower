@@ -141,7 +141,7 @@ function events() {
     else if (e.t === 'lost') toast(`${e.name} ЗЛАМАЛИ ВОРОГИ`, '#ff7a64');
     else if (e.t === 'boom') { pop('БУМ!', e.x, e.y - 4, '#ffb84a'); }
     else if (e.t === 'stun') pop('ОГЛУШЕНО', e.x, e.y - 6, '#ffe08a');
-    else if (e.t === 'aura' && e.n) pop('+5', e.x, e.y - 6, '#a6f08a');
+    else if (e.t === 'aura' && e.n) pop('+' + (e.v || 5) + ' ХП', e.x, e.y - 6, '#a6f08a');
     else if (e.t === 'unload') pop('+' + e.v, e.x, e.y - 6, '#dfe4ea');
     else if (e.t === 'rtake') pop('+' + e.n, e.x, e.y - 6, '#c9e2dd');
     else if (e.t === 'rbuilt') { pop('НОВИЙ РОБОТ!', e.x, e.y - 6, '#a6f08a'); }
