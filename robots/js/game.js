@@ -50,6 +50,7 @@ export const FN = {
   c_res: { t: 'РЕСУРС ПОРУЧ', cond: true },
   c_obj: { t: "ОБ'ЄКТ ПОРУЧ", cond: true },
   c_band: { t: 'БАНДУРИНА ПОРУЧ', cond: true },
+  c_bot: { t: 'РОБОТ ПОРУЧ', cond: true },   // інший наш робот поруч
   c_full: { t: 'ВСЕ ХП', cond: true },   // у робота повне здоров'я (разом з «НЕ»: якщо не все ХП)
   c_player: { t: 'ГРАВЕЦЬ ПОРУЧ', cond: true },
   c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
