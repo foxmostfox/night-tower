@@ -32,8 +32,10 @@ export const FN = {
   c_band: { t: 'БАНДУРИНА ПОРУЧ', cond: true },
   c_player: { t: 'ГРАВЕЦЬ ПОРУЧ', cond: true },
   c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
+  not: { t: 'НЕ', cond: true },   // «НЕ [умова]» — усередину вставляється інша умова (просив користувач)
   if: { t: 'ЯКЩО', box: true },
   until: { t: 'ПОКИ НЕ', box: true },
+  ifelse: { t: 'ЯКЩО', box: true, two: true },   // ЯКЩО … ІНАКШЕ … (просив користувач)
   go_pile: { t: 'ЙТИ ДО ГОРИ СМІТТЯ' },
   go_obj: { t: "ЙТИ ДО ОБ'ЄКТА" },
   go_res: { t: 'ЙТИ ДО РЕСУРСУ' },
@@ -48,7 +50,7 @@ export const FN = {
   stun: { t: 'ОГЛУШЕННЯ', need: 'cone' },
   heal: { t: 'ЛІКУВАЛЬНА АУРА' },   // лікує гравця й наших роботів поруч (просив користувач); з аптечкою — сильніше
 };
-export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0), 0);
+export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0) + (x.else ? lines(x.else) : 0), 0);
 
 export const biomeOf = (x, y) => { const d = Math.max(Math.abs(x), Math.abs(y)); return d < HALF[0] ? 0 : d < HALF[1] ? 1 : 2; };
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -208,6 +210,7 @@ function lose(g, r, why, extra = {}) { const i = g.mine.indexOf(r); if (i < 0) r
 function* run(r, body) {
   for (const n of body) {
     if (n.f === 'if') { if (r.check(n.c)) yield* run(r, n.body); }
+    else if (n.f === 'ifelse') { yield* run(r, r.check(n.c) ? n.body : n.else || []); }
     else if (n.f === 'until') { while (!r.check(n.c)) { const a = r.acts; yield* run(r, n.body); if (r.acts === a) yield 'idle'; } }
     else { r.acts++; yield n; }
   }
@@ -228,7 +231,8 @@ function look(g, r, what, R) {
 const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1 };
 function own(g, r, dt) {
   r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
-  r.check = (c) => !!c && !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
+  // умова: назва (c_enemy…) або { f: 'not', c: умова всередині }; порожнє «НЕ» — як у Scratch, правда
+  r.check = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !r.check(c.c) : false) : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
   r.bcd = Math.max(0, (r.bcd || 0) - dt);
   if (Math.hypot(r.x, r.y - 4) < NEAR + 6) unload(g, r);   // «бандурина поруч» — мішечок вивантажується сам
   if (r.busy <= 0) start(g, r);

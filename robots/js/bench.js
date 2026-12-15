@@ -77,13 +77,30 @@ const LOOK = {
   go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_band: ['#4c97ff', 'go', 'bench'],
   back: ['#ffab19', 'flag'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
   c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
-  if: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
+  not: ['#59c059'], if: ['#ffab19', 'ask'], ifelse: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
 };
 const ico = (n) => (A.blockIcons[n] ? img(A.blockIcons[n], 2) : img(A.icons[n], 1));
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 // вміст блока: іконки + напис
 function face(id, into) { const [, ...ic] = LOOK[id]; for (const n of ic) into.append(ico(n)); into.insertAdjacentHTML('beforeend', T(FN[id].t, 2)); return into; }
 function hexa(id) { const h = el('span', 'hex'); h.style.setProperty('--c', LOOK[id][0]); return face(id, h); }
+const mkCond = (id) => (id === 'not' ? { f: 'not', c: null } : id);
+// умова на екрані: звичайна — шестикутник; «НЕ» — зелений шестикутник з віконцем для ще однієї умови
+function hexOf(c, live = true) {
+  if (typeof c !== 'object') return hexa(c);
+  const h = el('span', 'hex not'); h.style.setProperty('--c', LOOK.not[0]); h.insertAdjacentHTML('beforeend', T('НЕ', 2));
+  h.append(live ? slotEl(c) : el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); return h;
+}
+// віконце для умови (у ЯКЩО / ПОКИ НЕ або всередині НЕ): натиснути порожнє — далі обрана умова стане сюди; повне — прибрати умову
+function slotEl(n) {
+  const slot = el('span', 'cslot'); slot._node = n;
+  if (n.c) slot.append(hexOf(n.c)); else slot.innerHTML = T('УМОВА', 2, '#ffffff88');
+  if (n === target) slot.classList.add('hot');
+  slot.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); if (n.c) { keep(); n.c = null; if (target && !has(tpl().prog, target) && !hasCond(tpl().prog, target)) target = null; render(); } else { target = n; code(); say(matchMedia('(max-aspect-ratio: 1/1)').matches ? 'ТЕПЕР ОБЕРИ УМОВУ ЗНИЗУ' : 'ТЕПЕР ОБЕРИ УМОВУ СПРАВА', '#ffe08a'); } };
+  return slot;
+}
+const inCond = (c, x) => !!c && typeof c === 'object' && (c === x || inCond(c.c, x));
+const hasCond = (body, x) => body.some((n) => inCond(n.c, x) || (n.body && hasCond(n.body, x)) || (n.else && hasCond(n.else, x)));
 const noNeed = (id) => FN[id].need && !tpl().acc.includes(FN[id].need);
 
 const where = new Map();   // масив рядків коду → його елемент на екрані (куди кидати блоки)
@@ -108,12 +125,14 @@ function block(n, body) {
   if (n.body) {
     const top = el('div', 'bar'); top.append(ico(LOOK[n.f][1])); top.insertAdjacentHTML('beforeend', T(FN[n.f].t, 2));
     // віконце для умови (шестикутник)
-    const slot = el('span', 'cslot'); slot._node = n;
-    if (n.c) slot.append(hexa(n.c)); else slot.innerHTML = T('УМОВА', 2, '#ffffff88');
-    slot.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); if (n.c) { keep(); n.c = null; render(); } else { target = n; code(); say(matchMedia('(max-aspect-ratio: 1/1)').matches ? 'ТЕПЕР ОБЕРИ УМОВУ ЗНИЗУ' : 'ТЕПЕР ОБЕРИ УМОВУ СПРАВА', '#ffe08a'); } };
-    top.append(slot); b.append(top);
+    top.append(slotEl(n)); b.append(top);
     const inner = stack(n.body); inner.classList.add('inner'); if (!n.body.length) inner.append(el('div', 'empty'));
-    b.append(inner, el('div', 'bar bot'));
+    b.append(inner);
+    if (n.else) {   // друга половина: ІНАКШЕ
+      const mid = el('div', 'bar mid'); mid.innerHTML = T('ІНАКШЕ', 2); b.append(mid);
+      const in2 = stack(n.else); in2.classList.add('inner'); if (!n.else.length) in2.append(el('div', 'empty')); b.append(in2);
+    }
+    b.append(el('div', 'bar bot'));
     top.onclick = () => { if (drag?.moved) return; target = target === n ? null : n; code(); };
   } else face(n.f, b);
   if (n.f === 'build') {
@@ -125,24 +144,25 @@ function block(n, body) {
   grab(b, { node: n, body });
   return b;
 }
-const has = (body, n) => body.some((x) => x === n || (x.body && has(x.body, n)));
+const has = (body, n) => body.some((x) => x === n || (x.body && has(x.body, n)) || (x.else && has(x.else, n)));
+const box = (id) => (FN[id].two ? { f: id, c: null, body: [], else: [] } : { f: id, c: null, body: [] });
 
 // натиснути на блок справа — він стає в кінець коду (або всередину виділеного ЯКЩО / ПОКИ НЕ)
 function add(node) {
   keep(); const prog = tpl().prog;
   if (lines(prog) + 1 > MAX_LINES) { say(`НЕ БІЛЬШЕ ${MAX_LINES} БЛОКІВ`, '#ff7a64'); return; }
-  (target ? target.body : prog).push(node);
+  (target?.body ? target.body : prog).push(node);
   if (node.body) target = node;   // нова обгортка — далі додаємо всередину неї
   render();
 }
 function tapFn(id) {
   const f = FN[id];
   if (f.cond) {   // умова: у порожнє віконце виділеної обгортки, інакше — нове ЯКЩО з нею
-    if (target && !target.c) { keep(); target.c = id; render(); return; }
-    add({ f: 'if', c: id, body: [] }); return;
+    if (target && !target.c) { keep(); target.c = mkCond(id); if (id === 'not') target = target.c; render(); return; }
+    const n = { f: 'if', c: mkCond(id), body: [] }; add(n); if (id === 'not') { target = n.c; render(); } return;
   }
   if (noNeed(id)) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
-  add(f.box ? { f: id, c: null, body: [] } : { f: id });
+  add(f.box ? box(id) : { f: id });
 }
 
 // ---------- перетягування (мишкою і пальцем) ----------
@@ -184,6 +204,7 @@ function dropAt(x, y) {
     const r = (b.querySelector(':scope > .bar') || b).getBoundingClientRect(), i = b._body.indexOf(b._node);
     if (b.classList.contains('c')) {
       if (hit.closest('.bar.bot') === b.querySelector(':scope > .bar.bot')) return { body: b._body, index: i + 1 };
+      if (b._node.else && hit.closest('.bar.mid') === b.querySelector(':scope > .bar.mid')) return { body: b._node.else, index: 0 };
       if (y < r.top + r.height / 2) return { body: b._body, index: i };
       return { body: b._node.body, index: 0 };
     }
@@ -200,10 +221,10 @@ function finish(x, y) {
   if (p.fn) {   // новий блок зі списку
     const f = FN[p.fn];
     if (!t) return;
-    if (f.cond) { if (t.slot) t.slot._node.c = p.fn; else ins(t, { f: 'if', c: p.fn, body: [] }); }
+    if (f.cond) { if (t.slot) t.slot._node.c = mkCond(p.fn); else ins(t, { f: 'if', c: mkCond(p.fn), body: [] }); }
     else if (noNeed(p.fn)) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
     else if (lines(tpl().prog) + 1 > MAX_LINES) { say(`НЕ БІЛЬШЕ ${MAX_LINES} БЛОКІВ`, '#ff7a64'); return; }
-    else ins(t, f.box ? { f: p.fn, c: null, body: [] } : { f: p.fn });
+    else ins(t, f.box ? box(p.fn) : { f: p.fn });
   } else {      // блок із коду: перенести або викинути
     const i = p.body.indexOf(p.node);
     if (!t || t.slot) { p.body.splice(i, 1); if (target && !has(tpl().prog, target)) target = null; say('БЛОК ВИКИНУТО', '#d8cfc8'); }
@@ -238,14 +259,14 @@ function fns() {
   const put = (id) => {
     const f = FN[id], b = el('div', 'blk pal' + (f.box ? ' c' : '') + (noNeed(id) ? ' off' : ''));
     b.style.setProperty('--c', LOOK[id][0]);
-    if (f.cond) { b.classList.add('hexwrap'); b.append(hexa(id)); }
-    else if (f.box) { const top = el('div', 'bar'); top.append(ico(LOOK[id][1])); top.insertAdjacentHTML('beforeend', T(f.t, 2)); top.append(el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); b.append(top, el('div', 'inner mini'), el('div', 'bar bot')); }
+    if (f.cond) { b.classList.add('hexwrap'); b.append(id === 'not' ? hexOf(mkCond(id), false) : hexa(id)); }
+    else if (f.box) { const top = el('div', 'bar'); top.append(ico(LOOK[id][1])); top.insertAdjacentHTML('beforeend', T(f.t, 2)); top.append(el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); b.append(top, el('div', 'inner mini')); if (f.two) { const mid = el('div', 'bar mid'); mid.innerHTML = T('ІНАКШЕ', 2); b.append(mid, el('div', 'inner mini')); } b.append(el('div', 'bar bot')); }
     else face(id, b);
     if (noNeed(id)) b.append(img(A.icons[f.need], 1));
     grab(b, { fn: id }); box.append(b);
   };
-  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('until'); put('back');
-  head('УМОВИ', '#5cb1d6'); for (const id of ['c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
+  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('ifelse'); put('until'); put('back');
+  head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
   head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
   head('ДІЇ', '#ff6680'); for (const id of ['attack', 'collect', 'heal', 'stun', 'build', 'boom']) put(id);
 }
