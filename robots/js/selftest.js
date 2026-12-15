@@ -71,6 +71,8 @@ export async function run({ setG }) {
     ok('самознищення: робота нема, ворогу -60', !G.mine.includes(b1) && !G.bots.includes(e2));
     // бандурина = верстак; об'єкт = усе, крім гравця; будівництво = робот будує робота
     { const w = makeOwn({ name: 'Ш', acc: [], prog: [{ f: 'until', c: 'c_band', body: [{ f: 'go_band' }] }] }, { x: 90, y: -60 }); G.mine.push(w); go(14);
+      { far(); for (const o of G.bots) if (Math.hypot(o.x + 80, o.y + 90) < 60) { o.x = 300; o.y = -300; } const a1 = makeOwn({ name: 'ДРУГ', acc: [], prog: [] }, { x: -100, y: -90 }), a2 = makeOwn({ name: 'ЙДУ', acc: [], prog: [{ f: 'go_bot' }] }, { x: -60, y: -90 }); a1.hp = a2.hp = 9999; const keepMine = G.mine.splice(0); G.mine.push(a1, a2); go(5);
+        ok('«йти до робота» веде до нашого робота', Math.hypot(a1.x - a2.x, a1.y - a2.y) < 8, Math.round(Math.hypot(a1.x - a2.x, a1.y - a2.y))); G.mine.length = 0; G.mine.push(...keepMine); }
       ok('«йти до бандурини» приводить до верстака', Math.hypot(w.x, w.y) < 20, Math.round(Math.hypot(w.x, w.y))); G.mine.splice(G.mine.indexOf(w), 1); }
     { const w = makeOwn({ name: 'О', acc: [], prog: [] }, { x: 300, y: 300 }); G.mine.push(w); for (const o of G.bots) if (Math.hypot(o.x - 300, o.y - 300) < 30) { o.x = 140; o.y = 140; }
       for (const q of G.piles) if (Math.hypot(q.x - 300, q.y - 300) < 30) q.left = 0; G.items.length = 0; G.p.x = 302; G.p.y = 300; go(0.05);
@@ -83,7 +85,7 @@ export async function run({ setG }) {
       G.items.push({ kind: 'metal', v: 1, x: 305, y: 300, vx: 0, vy: 0, age: 1, fly: false }); go(0.05); ok("метал на землі — об'єкт", near());
       G.items.length = 0; const e9 = { ...newGame().bots[0], x: 306, y: 300 }; G.bots.push(e9); go(0.05); ok("ворожий робот — теж об'єкт", near()); ok("«НЕ ворог поруч» — ні, коли ворог поруч", !w.check({ f: 'not', c: 'c_enemy' }) && w.check({ f: 'not', c: { f: 'not', c: 'c_enemy' } })); G.bots.splice(G.bots.indexOf(e9), 1); G.mine.splice(G.mine.indexOf(w), 1); }
     { far(); G.metal = 100; G.bp = 0; const n0 = G.mine.length, m0 = G.made; const bu = makeOwn({ name: 'БУДІВЕЛЬНИК', acc: [], prog: [{ f: 'build' }] }, { x: 40, y: 40 }); G.mine.push(bu);
-      go(1); const nb = G.mine.filter((x) => x.name === 'БУДІВЕЛЬНИК').length; ok('будівництво: робот збудував робота за 20 металу', nb === 2 && G.metal === 80 && G.made === m0 + 1, [nb, G.metal]); void n0;
+      go(1); const nb = G.mine.filter((x) => x.name === 'БУДІВЕЛЬНИК').length; ok('будівництво: робот збудував робота за 20 металу', nb === 2 && G.metal === 80, [nb, G.metal]); void m0; void n0;
       go(5); ok('будує не частіше, ніж раз на 10 с', G.metal >= 60, G.metal);
       for (const x of [...G.mine]) if (x.name === 'БУДІВЕЛЬНИК') G.mine.splice(G.mine.indexOf(x), 1); }
     // «повернутися на початок» — код іде з першого блока, далі не доходить

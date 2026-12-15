@@ -41,6 +41,7 @@ export const FN = {
   go_res: { t: 'ЙТИ ДО РЕСУРСУ' },
   go_player: { t: 'ЙТИ ДО ГРАВЦЯ' },
   go_enemy: { t: 'ЙТИ ДО ВОРОГА' },
+  go_bot: { t: 'ЙТИ ДО РОБОТА' },   // до найближчого нашого робота (просив користувач)
   go_band: { t: 'ЙТИ ДО БАНДУРИНИ' },
   attack: { t: 'АТАКА' },
   back: { t: 'ЗНОВУ З ПОЧАТКУ' },   // почати код спочатку (за описом користувача: «Restarts robot's program»)
@@ -223,6 +224,7 @@ function look(g, r, what, R) {
   if (what === 'pile') return nearest(g.piles, r, R, (q) => q.left > 0);
   if (what === 'player') return Math.hypot(g.p.x - r.x, g.p.y - r.y) < R ? g.p : null;
   if (what === 'enemy') return nearest(g.bots, r, R);
+  if (what === 'bot') return nearest(g.mine, r, R, (m) => m !== r);
   // бандурина — це верстак; об'єкт — усе, крім гравця (слова користувача): купи, верстак, роботи, метал, дерева
   if (what === 'band') return Math.hypot(r.x, r.y - 4) < R ? BENCH : null;
   if (what === 'obj') return nearest([...g.piles.filter((q) => q.left > 0), BENCH, ...g.bots, ...g.mine.filter((m) => m !== r), ...g.items.filter((it) => !it.fly), ...TREES], r, R);
@@ -252,8 +254,9 @@ function start(g, r) {
   if (f === 'back') { r.gen = life(r); r.busy = 0.1; }   // код іде з першого блока
   else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = r.acc.includes('sword') ? 12 : 4; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {
-    let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= BAG) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
-    const q = !got && r.bag < BAG && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') r.bagBp++; else r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
+    const cap = BAG;
+    let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= cap) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
+    const q = !got && r.bag + r.bagBp < cap && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') r.bagBp++; else r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
     if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }

@@ -74,7 +74,7 @@ function left() {
 // ---------- код, як у Scratch: кольорові блоки-пазли, ЯКЩО / ПОКИ НЕ обгортають інші блоки, умови — шестикутники ----------
 // колір і іконки кожного блока (кольори — як у Scratch)
 const LOOK = {
-  go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_band: ['#4c97ff', 'go', 'bench'],
+  go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_bot: ['#4c97ff', 'go', 'own'], go_band: ['#4c97ff', 'go', 'bench'],
   back: ['#ffab19', 'flag'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
   c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
   not: ['#59c059'], if: ['#ffab19', 'ask'], ifelse: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
@@ -267,6 +267,6 @@ function fns() {
   };
   head('КЕРУВАННЯ', '#ffab19'); put('if'); put('ifelse'); put('until'); put('back');
   head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
-  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
+  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_bot', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
   head('ДІЇ', '#ff6680'); for (const id of ['attack', 'collect', 'heal', 'stun', 'build', 'boom']) put(id);
 }
