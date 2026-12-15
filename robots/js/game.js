@@ -22,14 +22,15 @@ const RESPAWN = 8;
 // ---------- наші роботи: їх збирають на верстаку й дають їм код ----------
 export const COST_METAL = 20;                 // робот коштує 20 металу
 export const ACC_NAME = { sword: 'МЕЧ', kit: 'АПТЕЧКА', bag: 'МІШЕЧОК', hat: 'ШАПКА', cone: 'КОНУС' };
-export const ACC_HELP = { sword: 'АТАКА Б\'Є НА 12 ЗАМІСТЬ 4', kit: 'ЛІКУЄ ПО 15 ЗАМІСТЬ 5', bag: 'МОЖНА ЗБИРАТИ МЕТАЛ', hat: '+80 ХП', cone: 'МОЖНА ОГЛУШАТИ' };
+// аксесуари — лише для краси (слова користувача): робот усе вміє і без них
+export const ACC_HELP = { sword: 'ДЛЯ КРАСИ', kit: 'ДЛЯ КРАСИ', bag: 'ДЛЯ КРАСИ', hat: 'ДЛЯ КРАСИ', cone: 'ДЛЯ КРАСИ' };
 export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20, BUILD_CD = 10, MAX_OWN = 20;   // будівництво — раз на 10 с (слова користувача), не більше 20 наших роботів
-export const priceOf = (acc) => ({ metal: COST_METAL + 5 * acc.length, bp: 0 });   // робот — лише за залізо (слова користувача): 20 + 5 за кожен аксесуар
+export const priceOf = (acc) => ({ metal: COST_METAL, bp: 0 });   // робот — лише за залізо (слова користувача), аксесуари безкоштовні
 // схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
 export const UNLOCK = { not: 2, ifelse: 2, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
 export const isOpen = (g, id) => !UNLOCK[id] || g.open.includes(id);
 export function unlock(g, id) { if (isOpen(g, id)) return 'open'; if (g.bp < UNLOCK[id]) return 'poor'; g.bp -= UNLOCK[id]; g.open.push(id); return 'ok'; }
-// функції коду (список користувача). need — без якого аксесуара не працює
+// функції коду (список користувача)
 export const FN = {
   c_res: { t: 'РЕСУРС ПОРУЧ', cond: true },
   c_obj: { t: "ОБ'ЄКТ ПОРУЧ", cond: true },
@@ -51,8 +52,8 @@ export const FN = {
   back: { t: 'ЗНОВУ З ПОЧАТКУ' },   // почати код спочатку (за описом користувача: «Restarts robot's program»)
   boom: { t: 'САМОЗНИЩЕННЯ' },
   build: { t: 'БУДІВНИЦТВО' },
-  collect: { t: 'ЗІБРАТИ', need: 'bag' },
-  stun: { t: 'ОГЛУШЕННЯ', need: 'cone' },
+  collect: { t: 'ЗІБРАТИ' },
+  stun: { t: 'ОГЛУШЕННЯ' },
   heal: { t: 'ЛІКУВАЛЬНА АУРА' },   // лікує гравця й наших роботів поруч (просив користувач); з аптечкою — сильніше
 };
 export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0) + (x.else ? lines(x.else) : 0), 0);
@@ -192,7 +193,7 @@ function take(g, it) { if (it.kind === 'metal') g.metal += it.v; else g.bp += it
 let ownId = 1;
 const BENCH = { x: 0, y: 4, bench: true };   // де стоїть верстак (бандурина)
 export function makeOwn(t, at = { x: 0, y: 10 }) {
-  const acc = [...(t.acc || [])], max = OWN_HP + (acc.includes('hat') ? 80 : 0);
+  const acc = [...(t.acc || [])], max = OWN_HP;
   const r = { id: ownId++, own: true, name: t.name || 'РОБОТ', prog: JSON.parse(JSON.stringify(t.prog || [])), acc, x: at.x, y: at.y, hp: Math.min(max, t.hp ?? max), max,
     bag: t.bag ?? 0, bagBp: t.bagBp ?? 0, act: null, busy: 0, cd: 0, face: 1, hurt: 0, walk: 0, moving: false, swing: 0, acts: 0 };
   r.gen = life(r); return r;
@@ -255,9 +256,8 @@ function own(g, r, dt) {
 function unload(g, r) { if (r.bag || r.bagBp) { g.metal += r.bag; g.bp += r.bagBp; say(g, 'unload', { x: r.x, y: r.y, v: r.bag, bp: r.bagBp }); r.bag = r.bagBp = 0; } }
 function start(g, r) {
   const v = r.gen.next().value, node = typeof v === 'object' ? v : null, f = node ? node.f : v, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
-  if (fn?.need && !r.acc.includes(fn.need)) { r.busy = 0.25; return; }   // нема потрібного аксесуара — швидко далі
   if (f === 'back') { r.gen = life(r); r.busy = 0.1; }   // код іде з першого блока
-  else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = r.acc.includes('sword') ? 12 : 4; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
+  else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = 8; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {
     const cap = BAG;
     let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= cap) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
@@ -265,7 +265,7 @@ function start(g, r) {
     if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
-  else if (f === 'heal') { const hv = r.acc.includes('kit') ? 15 : 5; let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
+  else if (f === 'heal') { const hv = 10; let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
   else if (f === 'build') {
     // будує робота за вибраним шаблоном (1–10) або такого самого, як він сам; платить метал і креслення зі складу гравця
     const t = node?.n != null ? g.tpl[node.n] : r;
