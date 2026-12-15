@@ -132,3 +132,26 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
   #b-build { padding: 6px 8px !important; }
   #fnlist .blk.c > .inner, #fnlist .blk.c > .bar.bot { display: none; }
 }
+/* телефон вертикально (Telegram ~360 px): дрібніші піксельні написи й блоки, щоб усе влізло */
+@media (max-aspect-ratio: 1/1) {
+  #bench svg.px { height: 12px; width: auto; }
+  #code .tip svg.px { height: auto; width: auto; max-width: 100%; }
+  #rname svg.px { height: 18px; }
+  #b-close svg.px, #fold svg.px { height: 18px; }
+  #code .make svg.px { height: 20px; }
+  #bench .blk .pic, #bench .fh i { height: 16px; width: auto; }
+  #bench .blk { min-height: 30px; padding: 4px 8px 4px 6px; gap: 4px; }
+  #bench .blk.c > .bar { min-height: 32px; padding: 4px 8px 4px 6px; gap: 4px; }
+  #bench .blk.c > .inner { margin-left: 12px; min-height: 28px; }
+  .hex, .cslot { height: 26px; }
+  #left { grid-template-columns: 84px minmax(0, 1fr); gap: 4px 6px; }
+  #rpic { width: 84px !important; }
+  #rpic .pic { width: 72px; height: auto; }
+  #accs { gap: 3px; width: 100%; justify-content: space-between; }
+  #accs .acc { padding: 2px 3px !important; gap: 2px; }
+  #accs .pic { height: 16px; width: auto; }
+  #b-build { padding: 6px 8px !important; max-width: 100%; }
+  #price .pic { height: 10px; width: auto; }
+  .slot { height: 32px; }
+  .slot .pic { height: 26px; width: auto; }
+}
