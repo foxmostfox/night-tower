@@ -105,16 +105,35 @@ export let trees = [];
 // ---------- дрібниці ----------
 export const metal = sprite(['.kkkkk.', 'kwwgggk', 'kgggggk', '.kkkkk.'], { k: '#2a2426', w: '#d8dce0', g: '#9aa2aa' });
 export const blueprint = sprite(['kkkkkkk', 'kbbbbbk', 'kbwwwbk', 'kbwbwbk', 'kbwwwbk', 'kbbwbbk', 'kbbbbbk', 'kkkkkkk'], { k: '#1d2a3a', b: '#3e74b8', w: '#cfe3ff' });
-export const pile = sprite([
-  '......kkkk..........',
-  '....kkwggkkk........',
-  '...kgggkkgwgk.kkk...',
-  '..kwggkgggggkkwgk...',
-  '.kgggkwgggkgggggkk..',
-  'kgggggggkgggwggggk..',
-  'kkgggwgggggggkggggk.',
-  '.kkkkkkkkkkkkkkkkk..',
-], { k: '#2a2426', w: '#d0d4d8', g: '#8e959c' });
+// гора сміття (просив користувач — справжня гора, не нижча за гравця): купа пластин, іржі, труба, шина, шестерня
+export let pile = null;
+function makeJunk() {
+  const W = 50, H = 42, [c, x] = canvas(W, H), cx = W / 2;
+  // обрис гори: горб із нерівним верхом
+  const top = []; for (let i = 0; i < W; i++) { const u = (i + 0.5 - cx) / (W / 2 - 1); top.push(u * u >= 1 ? H : Math.round(H - 2 - 36 * Math.pow(1 - u * u, 0.8) + (rnd() < 0.35 ? -1 : 0) + (rnd() < 0.2 ? 1 : 0))); }
+  const inside = (i, j) => i >= 0 && i < W && j >= top[i] && j < H - 1;
+  for (let i = 0; i < W; i++) for (let j = top[i]; j < H - 1; j++) dot(x, j > H - 8 ? '#4c4648' : '#5d5759', i, j);
+  // пластини й шматки: від верху до низу, кожна з темним обрисом і світлою кромкою
+  const COL = [['#9aa2aa', '#c9cfd4'], ['#7d858c', '#a7aeb4'], ['#b0b7bd', '#e0e4e8'], ['#a8633f', '#c98a5e'], ['#8a5a3c', '#ab7a55'], ['#6c7a86', '#93a2ae'], ['#8e959c', '#bfc5ca']];
+  const bits = []; for (let k = 0; k < 70; k++) { const bx = 2 + rnd() * (W - 6) | 0, by = top[Math.min(W - 1, bx + 1)] + rnd() * (H - top[Math.min(W - 1, bx + 1)]) | 0; bits.push([bx, by]); }
+  bits.sort((a, b) => a[1] - b[1]);
+  for (const [bx, by] of bits) {
+    const w = 3 + rnd() * 6 | 0, h = 2 + rnd() * 3 | 0, [f, l] = COL[rnd() * COL.length | 0];
+    for (let i = -1; i <= w; i++) for (let j = -1; j <= h; j++) { const px = bx + i, py = by + j; if (!inside(px, py)) continue; const edge = i < 0 || j < 0 || i === w || j === h; dot(x, edge ? '#2a2426' : j === 0 ? l : f, px, py); }
+    if (w > 4 && rnd() < 0.5 && inside(bx + 1, by + 1)) dot(x, '#2a2426', bx + 1, by + 1);   // болт
+  }
+  // труба стирчить угору
+  for (let t = 0; t < 12; t++) { const px = 31 + (t * 0.45 | 0), py = 15 - t; for (let w = 0; w < 4; w++) dot(x, w === 0 || w === 3 ? '#2a2426' : w === 1 ? '#c9cfd4' : '#8e959c', px + w, py); }
+  for (let w = 0; w < 6; w++) dot(x, '#2a2426', 35 + w - 1, 3);
+  // стара шина збоку
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const d = Math.hypot(i, j); const px = 11 + i, py = 29 + j; if (d <= 6.4) dot(x, d > 5.6 ? '#2a2426' : d > 2.6 ? (j < -1 ? '#4a4446' : '#363033') : d > 1.8 ? '#2a2426' : '#5d5759', px, py); }
+  // шестерня нагорі
+  for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const d = Math.hypot(i, j), a = Math.atan2(j, i), tooth = Math.cos(a * 8) > 0.3; const px = 19 + i, py = 10 + j; if (d <= (tooth ? 5.3 : 4.2)) dot(x, d > (tooth ? 4.5 : 3.5) ? '#2a2426' : d < 1.6 ? '#2a2426' : j < 0 ? '#e0b84e' : '#b98e2e', px, py); }
+  // темний обрис гори
+  for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) { if (inside(i, j)) continue; if (inside(i + 1, j) || inside(i - 1, j) || inside(i, j + 1) || inside(i, j - 1)) { const d = x.getImageData(i, j, 1, 1).data; if (!d[3]) dot(x, '#2a2426', i, j); } }
+  for (let i = 0; i < W; i++) if (top[i] < H - 1) dot(x, '#2a2426', i, H - 1);
+  return c;
+}
 // головний верстак: широкий дерев'яний стіл із лещатами, шестернею, інструментами й недоробленим роботом
 function makeBench() {
   const W = 72, H = 50, [c, x] = canvas(W, H), K = '#2a2426', box = (px, py, w, h, col, edge = K) => { dot(x, edge, px, py, w, h); dot(x, col, px + 1, py + 1, w - 2, h - 2); };
@@ -337,7 +356,7 @@ export const icons = {};
 
 // усе, що потребує картинки користувача, — після її завантаження
 export async function load() {
-  seed = 7; trees = [0, 1, 2].map(tree); bench = makeBench(); floor = [0, 1, 2].map((b) => { if (b === 1) { const t = stoneTile(); return [t, t, t, t]; } return Array.from({ length: 4 }, () => (b === 0 ? dirtTile : grassTile)()); });   // бруківка одна й безшовна
+  seed = 7; trees = [0, 1, 2].map(tree); bench = makeBench(); pile = makeJunk(); floor = [0, 1, 2].map((b) => { if (b === 1) { const t = stoneTile(); return [t, t, t, t]; } return Array.from({ length: 4 }, () => (b === 0 ? dirtTile : grassTile)()); });   // бруківка одна й безшовна
   for (const c of FOES) bots.push({ img: c, white: flash(c) }); bots.push({ img: OWN, white: flash(OWN) });   // 0–2 — вороги, 3 — наш робот
   const im = new Image(); im.src = 'img/aks.png'; await im.decode();
   ['no', 'sword', 'kit', 'yes', 'bag', 'hat', 'cone'].forEach((k, i) => { const [c, x] = canvas(20, 21); x.drawImage(im, i * 20, 0, 20, 21, 0, 0, 20, 21); icons[k] = c; });
