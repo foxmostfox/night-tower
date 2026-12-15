@@ -184,7 +184,7 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
   #bench:not(.coding) #rname { grid-area: name; } #bench:not(.coding) #rpic { grid-area: pic; width: 100% !important; height: 100%; }
   #bench:not(.coding) #accs { grid-area: accs; } #bench:not(.coding) #price { grid-area: price; } #bench:not(.coding) #b-build { grid-area: build; } #bench:not(.coding) #b-code { grid-area: code; }
 }
-.cname { padding-bottom: 2px; }
+.cname { padding-bottom: 2px; display: flex; align-items: center; gap: 4px; }
 @media (min-width: 701px) and (min-height: 501px) { #bench:not(.coding) #b-build svg.px, #bench:not(.coding) #b-code svg.px { height: 20px; width: auto; } #bench:not(.coding) #rname svg.px { height: 30px; width: auto; } }
 /* «НЕ»: зелений шестикутник з віконцем для ще однієї умови всередині */
 .hex.not { padding: 0 10px 0 14px; gap: 6px; height: 36px; }
