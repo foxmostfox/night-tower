@@ -1,6 +1,7 @@
 // Малювання, керування й екран гри. Правила — у game.js, картинки — в art.js.
 import * as A from './art.js';
-import { newGame, step, biomeOf, HALF, ROBO, BENCH_R, PICK_R } from './game.js';
+import { newGame, step, scrap, biomeOf, HALF, ROBO, BENCH_R, PICK_R } from './game.js';
+import * as Bench from './bench.js';
 import { pixelText, glyphs } from './font.js';
 
 const params = new URLSearchParams(location.search), TEST = params.has('test'), MUTE = params.has('mute');
@@ -9,7 +10,7 @@ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disabl
 const $ = (id) => document.getElementById(id);
 const KEY = 'rb_save_v1', load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 let g = null, running = false, saveT = 0;
-const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y) })); } catch { /* */ } };
+const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y), tpl: g.tpl, mine: g.mine.map((r) => ({ name: r.name, prog: r.prog, acc: r.acc, x: Math.round(r.x), y: Math.round(r.y), hp: Math.ceil(r.hp), bag: r.bag, bagBp: r.bagBp })) })); } catch { /* */ } };
 
 // ---------- полотно ----------
 const cv = $('scene'), ctx = cv.getContext('2d'), low = document.createElement('canvas'), lx = low.getContext('2d');
@@ -53,6 +54,7 @@ function draw(dt) {
   if (vis(0, 0, 80)) list.push([0, () => { const s = A.bench; shadow(0 - cx, 0 - cy, 34); lx.drawImage(s, -cx - (s.width >> 1), -cy - s.height + 2); if (Math.hypot(p.x, p.y) < BENCH_R) text(TOUCH ? 'ВЕРСТАК' : 'E - ВЕРСТАК', -cx, -cy - s.height - 10, '#ffe08a'); }]);
   for (const it of g.items) if (vis(it.x, it.y)) list.push([it.y - 0.1, () => { const s = it.kind === 'metal' ? A.metal : A.blueprint, b = it.fly ? 0 : Math.round(Math.abs(Math.sin(g.t * 4 + it.x)) * 2); lx.drawImage(s, sx(it.x) - (s.width >> 1), sy(it.y) - s.height - b); }]);
   for (const o of g.bots) if (vis(o.x, o.y)) list.push([o.y, () => drawBot(o, sx(o.x), sy(o.y))]);
+  for (const r of g.mine) if (vis(r.x, r.y)) list.push([r.y, () => drawBot(r, sx(r.x), sy(r.y))]);
   list.push([p.y, () => drawPlayer(sx(p.x), sy(p.y))]);
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
   // стрілка до верстака, коли він далеко
@@ -65,10 +67,13 @@ function draw(dt) {
 }
 function shadow(x, y, r) { lx.fillStyle = 'rgba(30,20,24,.28)'; lx.beginPath(); lx.ellipse(x, y, Math.max(3, r), Math.max(2, r * 0.35), 0, 0, Math.PI * 2); lx.fill(); }
 function drawBot(o, x, y) {
-  const s = A.bots[o.b], img = o.hurt > 0.07 ? s.white : s.img, bob = o.moving ? Math.round(Math.abs(Math.sin(o.walk))) : 0, lean = o.swing > 0 ? 2 * o.face : 0;
+  const s = o.own ? A.robotPic(o.acc) : A.bots[o.b], img = o.hurt > 0.07 ? s.white : s.img, bob = o.moving ? Math.round(Math.abs(Math.sin(o.walk))) : 0, lean = o.swing > 0 ? 2 * o.face : 0;
   shadow(x, y, 12); lx.save(); lx.translate(x + lean, y - bob); if (o.face < 0) lx.scale(-1, 1); lx.drawImage(img, -(img.width >> 1), -img.height + 1); lx.restore();
   // зелена шкала ХП над роботом (слова користувача)
   const w = 24, k = Math.max(0, o.hp / o.max), top = y - img.height - 6; lx.fillStyle = '#2a2426'; lx.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); lx.fillStyle = '#4a3a3a'; lx.fillRect(x - w / 2, top, w, 3); lx.fillStyle = '#62d04a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 3); lx.fillStyle = '#a6f08a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 1);
+  if (o.stun > 0) text('!!', x, top - 9, '#ffe08a');   // оглушений
+  // назва нашого робота, на який наводишся мишкою
+  if (o.own && (o === hoverBot || TOUCH)) text(o.name, x, top - 9, '#9cdcff');
 }
 function drawPlayer(x, y) {
   const p = g.p, s = A.player, bob = p.moving ? Math.round(Math.abs(Math.sin(p.walk))) : 0;
@@ -89,18 +94,30 @@ function ui() {
 }
 let toastT = 0; const toast = (t, col = '#fff') => { const e = $('toast'); e.innerHTML = pixelText(t, 2, col); e.classList.add('on'); toastT = 2; };
 
+// ---------- наші роботи під мишкою / пальцем: назва; натиснути — розібрати (половина ціни назад) ----------
+let hoverBot = null;
+function botAt(cx0, cy0) {
+  const d = Math.min(window.devicePixelRatio || 1, 3), X = cx0 * d / P, Y = cy0 * d / P;
+  const wx = (X - W / 2) / A.PX + g.p.x, wy = (Y - H / 2) / A.PX + g.p.y;
+  let best = null, bd = 6; for (const r of g.mine) { const e = Math.hypot(r.x - wx, r.y - 3 - wy); if (e < bd) { bd = e; best = r; } } return best;
+}
+cv.addEventListener('mousemove', (e) => { if (g) hoverBot = botAt(e.clientX, e.clientY); cv.style.cursor = hoverBot ? 'pointer' : ''; });
+cv.addEventListener('click', (e) => { if (!running || TOUCH) return; const r = botAt(e.clientX, e.clientY); if (r) breakBot(r); });
+function breakBot(r) { const b = scrap(g, r); toast(`${r.name} РОЗІБРАНО: +${b.metal} МЕТАЛУ${b.bp ? ` +${b.bp} КРЕСЛ.` : ''}`, '#ffe08a'); }
+
 // ---------- керування ----------
 const keys = new Set(), press = { hit: false, pick: false, use: false };
-addEventListener('keydown', (e) => { if (!running) return; keys.add(e.code); if (e.code === 'KeyQ') press.hit = true; if (e.code === 'Space') { press.pick = true; e.preventDefault(); } if (e.code === 'KeyE') press.use = true; });
+addEventListener('keydown', (e) => { if (Bench.isOpen()) { if (e.code === 'KeyE' || e.code === 'Escape') closeBench(); return; } if (!running) return; keys.add(e.code); if (e.code === 'KeyQ') press.hit = true; if (e.code === 'Space') { press.pick = true; e.preventDefault(); } if (e.code === 'KeyE') press.use = true; });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
 if (TOUCH) {
   document.body.classList.add('touch');
   const st = $('stick'), knob = $('knob'), R = 46;
-  cv.addEventListener('touchstart', (e) => { for (const t of e.changedTouches) if (stick.id === null && t.clientX < innerWidth * 0.55) { stick.id = t.identifier; stick.x = t.clientX; stick.y = t.clientY; stick.dx = stick.dy = 0; st.style.left = t.clientX + 'px'; st.style.top = t.clientY + 'px'; st.classList.add('on'); } e.preventDefault(); }, { passive: false });
+  let tap = null;
+  cv.addEventListener('touchstart', (e) => { for (const t of e.changedTouches) tap = { x: t.clientX, y: t.clientY, t: performance.now() }; for (const t of e.changedTouches) if (stick.id === null && t.clientX < innerWidth * 0.55) { stick.id = t.identifier; stick.x = t.clientX; stick.y = t.clientY; stick.dx = stick.dy = 0; st.style.left = t.clientX + 'px'; st.style.top = t.clientY + 'px'; st.classList.add('on'); } e.preventDefault(); }, { passive: false });
   cv.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (t.identifier === stick.id) { let dx = t.clientX - stick.x, dy = t.clientY - stick.y; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } stick.dx = dx / R; stick.dy = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; } e.preventDefault(); }, { passive: false });
-  const end = (e) => { for (const t of e.changedTouches) if (t.identifier === stick.id) { stick.id = null; stick.dx = stick.dy = 0; knob.style.transform = ''; st.classList.remove('on'); } };
+  const end = (e) => { for (const t of e.changedTouches) if (tap && running && performance.now() - tap.t < 300 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 12) { const r = botAt(t.clientX, t.clientY); if (r) breakBot(r); } tap = null; for (const t of e.changedTouches) if (t.identifier === stick.id) { stick.id = null; stick.dx = stick.dy = 0; knob.style.transform = ''; st.classList.remove('on'); } };
   cv.addEventListener('touchend', end); cv.addEventListener('touchcancel', end);
   for (const [id, k] of [['b-hit', 'hit'], ['b-pick', 'pick'], ['b-use', 'use']]) $(id).addEventListener('touchstart', (e) => { e.preventDefault(); press[k] = true; $(id).classList.add('down'); }, { passive: false });
   for (const id of ['b-hit', 'b-pick', 'b-use']) $(id).addEventListener('touchend', () => $(id).classList.remove('down'));
@@ -118,12 +135,23 @@ function events() {
     if (e.t === 'take') pop('+' + e.v, g.p.x, g.p.y - 2, e.kind === 'metal' ? '#dfe4ea' : '#9cc8ff');
     else if (e.t === 'hurt') pop('-' + e.dmg, g.p.x, g.p.y - 4, '#ff7a64');
     else if (e.t === 'hit') pop('-10', e.x, e.y - 4, '#ffe08a');
-    else if (e.t === 'bench') toast('ВЕРСТАК: РОБОТІВ МОЖНА БУДЕ ЗБИРАТИ ТУТ', '#ffe08a');
+    else if (e.t === 'bench') openBench();
+    else if (e.t === 'ohit') pop('-' + e.dmg, e.x, e.y - 4, '#9cdcff');
+    else if (e.t === 'ohurt') pop('-' + e.dmg, e.x, e.y - 4, '#ff7a64');
+    else if (e.t === 'lost') toast(`${e.name} ЗЛАМАЛИ ВОРОГИ`, '#ff7a64');
+    else if (e.t === 'boom') { pop('БУМ!', e.x, e.y - 4, '#ffb84a'); }
+    else if (e.t === 'stun') pop('ОГЛУШЕНО', e.x, e.y - 6, '#ffe08a');
+    else if (e.t === 'aura' && e.n) pop('+5', e.x, e.y - 6, '#a6f08a');
+    else if (e.t === 'unload') pop('+' + e.v, e.x, e.y - 6, '#dfe4ea');
+    else if (e.t === 'rtake') pop('+' + e.n, e.x, e.y - 6, '#c9e2dd');
     else if (e.t === 'far') toast('ВЕРСТАК ДАЛЕКО - ЙДИ ЗА СТРІЛКОЮ');
     else if (e.t === 'dead') toast('ТЕБЕ ЗЛАМАЛИ! ТИ БІЛЯ ВЕРСТАКА', '#ff7a64');
   }
   g.events.length = 0;
 }
+
+function openBench() { running = false; keys.clear(); Bench.open(g, toast); }
+function closeBench() { Bench.close(); running = true; save(); }
 
 let last = 0;
 function frame(t) {
@@ -140,11 +168,12 @@ async function start() {
   $('title').innerHTML = pixelText('ЗАЛІЗНІ\nРОБОТИ', 5, '#ffe08a'); $('play').innerHTML = pixelText('ГРАТИ', 3);
   $('help').innerHTML = TOUCH ? pixelText('ЛІВОЮ ЧАСТИНОЮ ЕКРАНА - ХОДИТИ', 2, '#d8cfc8') : pixelText('WASD - ХОДИТИ   Q - БИТИ\nПРОБІЛ - ЗІБРАТИ   E - ВЕРСТАК', 2, '#d8cfc8');
   $('b-hit').innerHTML = pixelText('БИТИ', 2); $('b-pick').innerHTML = pixelText('ЗІБРАТИ', 2); $('b-use').innerHTML = pixelText('ВЕРСТАК', 2);
+  $('b-close').innerHTML = pixelText('Х', 3); $('b-close').onclick = closeBench;
   $('play').onclick = () => { $('menu').hidden = true; document.body.classList.add('play'); running = true; };
   $('hub').onclick = () => { location.href = '../hub/' + location.search.replace(/[?&](test|mute|touch)\b/g, ''); };
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => document.hidden && save());
   requestAnimationFrame(frame);
   if (TEST) (await import('./selftest.js')).run({ g, step, setG: (x) => { g = x; } });
 }
-window.__rb = { get g() { return g; }, step: (dt, i) => step(g, dt, i), A };
+window.__rb = { get g() { return g; }, step: (dt, i) => step(g, dt, i), A, Bench, openBench, closeBench };
 start();

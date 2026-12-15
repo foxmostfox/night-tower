@@ -19,6 +19,37 @@ export const BP_CHANCE = 0.25;                // креслення випада
 export const PILES = [5, 7, 9];               // скільки груд заліза в кожному біомі
 const RESPAWN = 8;
 
+// ---------- наші роботи: їх збирають на верстаку й дають їм код ----------
+export const COST_METAL = 20;                 // робот коштує 20 металу
+export const ACC_NAME = { sword: 'МЕЧ', kit: 'АПТЕЧКА', bag: 'МІШЕЧОК', hat: 'ШАПКА', cone: 'КОНУС' };
+export const ACC_HELP = { sword: 'АТАКА Б\'Є НА 12 ЗАМІСТЬ 4', kit: 'МОЖНА ЛІКУВАЛЬНУ АУРУ', bag: 'МОЖНА ЗБИРАТИ МЕТАЛ', hat: '+80 ХП', cone: 'МОЖНА ОГЛУШАТИ' };
+export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20;
+export const priceOf = (acc) => ({ metal: COST_METAL, bp: acc.length });   // кожен аксесуар — 1 креслення
+// функції коду (список користувача). need — без якого аксесуара не працює; soon — ще не придумано, що це
+export const FN = {
+  c_res: { t: 'РЕСУРС ПОРУЧ', cond: true },
+  c_obj: { t: "ОБ'ЄКТ ПОРУЧ", cond: true, soon: true },
+  c_band: { t: 'БАНДУРИНА ПОРУЧ', cond: true, soon: true },
+  c_player: { t: 'ГРАВЕЦЬ ПОРУЧ', cond: true },
+  c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
+  if: { t: 'ЯКЩО', box: true },
+  until: { t: 'ПОКИ НЕ', box: true },
+  go_pile: { t: 'ЙТИ ДО КУПИ' },
+  go_obj: { t: "ЙТИ ДО ОБ'ЄКТА", soon: true },
+  go_res: { t: 'ЙТИ ДО РЕСУРСУ' },
+  go_player: { t: 'ЙТИ ДО ГРАВЦЯ' },
+  go_enemy: { t: 'ЙТИ ДО ВОРОГА' },
+  go_band: { t: 'ЙТИ ДО БАНДУРИНИ', soon: true },
+  attack: { t: 'АТАКА' },
+  back: { t: 'ПОВЕРНУТИСЯ' },
+  boom: { t: 'САМОЗНИЩЕННЯ' },
+  build: { t: 'БУДІВНИЦТВО', soon: true },
+  collect: { t: 'ЗІБРАТИ', need: 'bag' },
+  stun: { t: 'ОГЛУШЕННЯ', need: 'cone' },
+  heal: { t: 'ЛІКУВАЛЬНА АУРА', need: 'kit' },
+};
+export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0), 0);
+
 export const biomeOf = (x, y) => { const d = Math.max(Math.abs(x), Math.abs(y)); return d < HALF[0] ? 0 : d < HALF[1] ? 1 : 2; };
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -43,12 +74,14 @@ export function newGame(save = null) {
   const g = {
     t: 0, p: { x: 0, y: 24, hp: 100, max: 100, cd: 0, face: 1, walk: 0, hurt: 0, moving: false },
     metal: save?.metal ?? 0, bp: save?.bp ?? 0, made: save?.made ?? 0, kills: save?.kills ?? 0,
-    bots: [], items: [], piles: [], wait: [], events: [],
+    bots: [], items: [], piles: [], wait: [], events: [], mine: [],
+    tpl: Array.from({ length: 10 }, (_, i) => save?.tpl?.[i] ?? null),   // 10 шаблонів, у новій грі порожні (слова користувача)
   };
   for (let b = 0; b < 3; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
     for (let i = 0; i < PILES[b]; i++) g.piles.push(makePile(b));
   }
+  for (const r of save?.mine || []) g.mine.push(makeOwn(r, r));
   return g;
 }
 
@@ -71,6 +104,7 @@ export function step(g, dt, input = {}) {
 
   // роботи
   for (const o of g.bots) bot(g, o, dt);
+  for (const r of [...g.mine]) own(g, r, dt);
   // мертві роботи повертаються в свій біом через кілька секунд
   for (let i = g.wait.length - 1; i >= 0; i--) { const w = g.wait[i]; if ((w.t -= dt) <= 0) { g.bots.push(makeBot(w.b, spotIn(w.b, p, 70))); g.wait.splice(i, 1); } }
   // предмети розлітаються й зупиняються; після пробілу летять до гравця
@@ -86,8 +120,11 @@ export function step(g, dt, input = {}) {
 }
 
 function bot(g, o, dt) {
-  const p = g.p, r = ROBO[o.b]; o.cd = Math.max(0, o.cd - dt); o.hurt = Math.max(0, o.hurt - dt);
-  const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy);
+  const r = ROBO[o.b]; o.cd = Math.max(0, o.cd - dt); o.hurt = Math.max(0, o.hurt - dt); o.swing = Math.max(0, (o.swing || 0) - dt);
+  if (o.stun > 0) { o.stun -= dt; o.moving = false; return; }   // оглушений конусом — стоїть
+  // ціль — найближчий: гравець або наш робот
+  let p = g.p, d = Math.hypot(p.x - o.x, p.y - o.y);
+  for (const m of g.mine) { const e = Math.hypot(m.x - o.x, m.y - o.y); if (e < d) { d = e; p = m; } }
   o.chase = d < SEE;
   let tx, ty, sp;
   if (o.chase) { tx = p.x; ty = p.y; sp = BOT_RUN; }
@@ -97,8 +134,10 @@ function bot(g, o, dt) {
   }
   o.moving = false;
   if (tx !== undefined) { const ex = tx - o.x, ey = ty - o.y, e = Math.hypot(ex, ey); const stop = o.chase ? BOT_R * 0.6 : 1; if (e > stop) { const s = Math.min(e - stop, sp * dt); o.x += ex / e * s; o.y += ey / e * s; o.walk += dt * 8; o.moving = true; if (Math.abs(ex) > 0.5) o.face = Math.sign(ex); } else if (!o.chase) o.to = null; }
-  if (o.chase && d < BOT_R && o.cd <= 0) { o.cd = BOT_CD; p.hp -= r.dmg; p.hurt = 0.25; o.swing = 0.25; say(g, 'hurt', { dmg: r.dmg }); }
-  o.swing = Math.max(0, (o.swing || 0) - dt);
+  if (o.chase && d < BOT_R && o.cd <= 0) {
+    o.cd = BOT_CD; p.hp -= r.dmg; p.hurt = 0.25; o.swing = 0.25;
+    if (p === g.p) say(g, 'hurt', { dmg: r.dmg }); else { say(g, 'ohurt', { x: p.x, y: p.y, dmg: r.dmg }); if (p.hp <= 0) lose(g, p, 'lost'); }
+  }
 }
 
 // Q: удар по найближчому роботу поруч
@@ -134,3 +173,73 @@ export function pick(g) {
 }
 
 function take(g, it) { if (it.kind === 'metal') g.metal += it.v; else g.bp += it.v; say(g, 'take', { kind: it.kind, v: it.v }); }
+
+// ---------- наші роботи ----------
+let ownId = 1;
+export function makeOwn(t, at = { x: 0, y: 10 }) {
+  const acc = [...(t.acc || [])], max = OWN_HP + (acc.includes('hat') ? 80 : 0);
+  const r = { id: ownId++, own: true, name: t.name || 'РОБОТ', prog: JSON.parse(JSON.stringify(t.prog || [])), acc, x: at.x, y: at.y, hp: Math.min(max, t.hp ?? max), max,
+    bag: t.bag ?? 0, bagBp: t.bagBp ?? 0, act: null, busy: 0, cd: 0, face: 1, hurt: 0, walk: 0, moving: false, swing: 0, acts: 0 };
+  r.gen = life(r); return r;
+}
+// створити робота з шаблону: метал і креслення списуються
+export function build(g, i) {
+  const t = g.tpl[i]; if (!t) return 'empty';
+  const c = priceOf(t.acc); if (g.metal < c.metal || g.bp < c.bp) return 'poor';
+  g.metal -= c.metal; g.bp -= c.bp; g.made++;
+  const a = Math.random() * Math.PI * 2, r = makeOwn(t, { x: Math.cos(a) * 9, y: 6 + Math.abs(Math.sin(a)) * 6 }); g.mine.push(r); say(g, 'built', { name: r.name }); return r;
+}
+// клік по своєму роботу — розібрати й отримати половину ціни (слова користувача)
+export function scrap(g, r) {
+  const c = priceOf(r.acc), back = { metal: Math.floor(c.metal / 2) + r.bag, bp: Math.floor(c.bp / 2) + r.bagBp };
+  g.metal += back.metal; g.bp += back.bp; lose(g, r, 'scrap', back); return back;
+}
+function lose(g, r, why, extra = {}) { const i = g.mine.indexOf(r); if (i < 0) return; g.mine.splice(i, 1); say(g, why, { x: r.x, y: r.y, name: r.name, ...extra }); }
+
+// виконання коду: рядок за рядком, по колу; ЯКЩО — заходить усередину, коли умова є; ПОКИ НЕ — повторює, доки умови нема
+function* run(r, body) {
+  for (const n of body) {
+    if (n.f === 'if') { if (r.check(n.c)) yield* run(r, n.body); }
+    else if (n.f === 'until') { while (!r.check(n.c)) { const a = r.acts; yield* run(r, n.body); if (r.acts === a) yield 'idle'; } }
+    else { r.acts++; yield n.f; }
+  }
+}
+function* life(r) { for (;;) { const a = r.acts; yield* run(r, r.prog); if (r.acts === a) yield 'idle'; } }
+
+const nearest = (list, r, R, ok = () => true) => { let best = null, bd = R; for (const o of list) { if (!ok(o)) continue; const d = Math.hypot(o.x - r.x, o.y - r.y); if (d < bd) { bd = d; best = o; } } return best; };
+function look(g, r, what, R) {
+  if (what === 'res') return nearest(g.items, r, R, (it) => !it.fly && it.age > 0.25);
+  if (what === 'pile') return nearest(g.piles, r, R, (q) => q.left > 0);
+  if (what === 'player') return Math.hypot(g.p.x - r.x, g.p.y - r.y) < R ? g.p : null;
+  if (what === 'enemy') return nearest(g.bots, r, R);
+  return null;   // об'єкт і бандурина — ще не придумано
+}
+const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1 };
+function own(g, r, dt) {
+  r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
+  r.check = (c) => !!look(g, r, c.slice(2), NEAR);
+  if (r.busy <= 0) start(g, r);
+  if (!g.mine.includes(r)) return;
+  r.busy -= dt;
+  // ходьба: «йти до …» — 1 секунда (слова користувача); «повернутися» — до верстака
+  if (r.act?.startsWith('go_') || r.act === 'back') {
+    const t = r.act === 'back' ? { x: 0, y: 8 } : look(g, r, r.act.slice(3), 200);
+    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = r.act === 'back' ? 2 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } else if (r.act === 'back') { unload(g, r); r.busy = 0; } }
+    else if (r.act !== 'back') r.busy = Math.min(r.busy, 0.25);
+  }
+}
+function unload(g, r) { if (r.bag || r.bagBp) { g.metal += r.bag; g.bp += r.bagBp; say(g, 'unload', { x: r.x, y: r.y, v: r.bag, bp: r.bagBp }); r.bag = r.bagBp = 0; } }
+function start(g, r) {
+  const f = r.gen.next().value, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
+  if (fn?.soon || (fn?.need && !r.acc.includes(fn.need))) { r.busy = 0.25; return; }   // не працює — швидко далі
+  if (f === 'back') r.busy = 40;
+  else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = r.acc.includes('sword') ? 12 : 4; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
+  else if (f === 'collect') {
+    let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= BAG) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
+    const q = !got && r.bag < BAG && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { q.left--; r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
+    if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
+  }
+  else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
+  else if (f === 'heal') { let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + 5); n++; } say(g, 'aura', { x: r.x, y: r.y, n }); }
+  else if (f === 'boom') { for (const o of [...g.bots]) if (Math.hypot(o.x - r.x, o.y - r.y) < 14) { o.hp -= 60; o.hurt = 0.2; if (o.hp <= 0) kill(g, o); } lose(g, r, 'boom'); }
+}

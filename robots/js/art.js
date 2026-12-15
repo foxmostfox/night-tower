@@ -236,8 +236,80 @@ const OWN = sprite([
     '......................'
 ], { k: '#2a2426', w: '#b39c9e', p: '#9c8587', s: '#7d6769', t: '#8fb3b3', T: '#d2ebe6', L: '#5f8a8c', l: '#8fb3b3', H: '#c9e2dd' });
 
+// ---------- аксесуари на нашому роботі (слова користувача: меч, аптечка, мішечок, шапка, конус) ----------
+// маленькі версії іконок користувача, щоб їх було видно прямо на роботі; робот дивиться праворуч
+const WEAR = {
+  bag: { x: 0, y: 15, img: sprite([
+    '...kk...',
+    '..kddk..',
+    '.kkkkkk.',
+    'kbbbbbbk',
+    'kbwbbbbk',
+    'kbbbbbbk',
+    'kbbbbbBk',
+    'kBbbbbBk',
+    '.kBBBBk.',
+    '..kkkk..',
+  ], { k: '#2a2426', b: '#c9a27c', B: '#a8805e', w: '#e0c19c', d: '#b48a62' }) },
+  kit: { x: 6, y: 22, img: sprite([
+    '.kkkkkk.',
+    'kccccccc',
+    'kcccgccc',
+    'kccgggck',
+    'kcccgcck',
+    '.kkkkkk.',
+  ].map((r) => r.replace(/c$/, 'k')), { k: '#2a2426', c: '#d9d0b6', g: '#7d7a3a' }) },
+  hat: { x: 5, y: 9, img: sprite([
+    '.......kkkkkkk........',
+    '....kkkhhhhhhhkkk.....',
+    '...khhhhHhhhhhhhhk....',
+    '..khhhHhhhhhHhhhhhk...',
+    '.khhhHhhhhhhHhhhhhhk..',
+    '.khhhhhhhhhhhhhhhhhk..',
+    'kkkkkkkkkkkkkkkkkkkkk.',
+    'kssssssssssssssssssssk',
+    '.kkkkkkkkkkkkkkkkkkkk.',
+  ], { k: '#2a2426', h: '#d1a77a', H: '#b48a62', s: '#a8805e' }) },
+  cone: { x: 18, y: 2, img: sprite([
+    '...k...',
+    '..kok..',
+    '..kok..',
+    '.kooOk.',
+    '.kowOk.',
+    'kooooOk',
+    'kowooOk',
+    'kkkkkkk',
+  ], { k: '#2a2426', o: '#c0704e', O: '#96503a', w: '#e8b48c' }) },
+  sword: { x: 22, y: 12, img: sprite([
+    '......kk',
+    '.....krk',
+    '....krrk',
+    '...krrk.',
+    '..krrk..',
+    'kkrrk...',
+    'kmkk....',
+    '.kmk....',
+    'k.kk....',
+  ], { k: '#2a2426', r: '#b0604c', m: '#8a4436' }) },
+};
+export const ACC = ['sword', 'kit', 'bag', 'hat', 'cone'];
+// наш робот з аксесуарами (картинка готується один раз на кожен набір)
+const pics = new Map();
+export function robotPic(acc = []) {
+  const key = ACC.filter((a) => acc.includes(a)).join(); if (pics.has(key)) return pics.get(key);
+  const [c, x] = canvas(32, 32);
+  if (acc.includes('bag')) x.drawImage(WEAR.bag.img, WEAR.bag.x, WEAR.bag.y);
+  x.drawImage(OWN, 5, 0);
+  for (const a of ['kit', 'hat', 'cone', 'sword']) if (acc.includes(a)) x.drawImage(WEAR[a].img, WEAR[a].x, WEAR[a].y);
+  const v = { img: c, white: flash(c) }; pics.set(key, v); return v;
+}
+// іконки користувача (меч, аптечка, мішечок, шапка, конус, ✓, ✗) — для меню верстака
+export const icons = {};
+
 // усе, що потребує картинки користувача, — після її завантаження
 export async function load() {
   seed = 7; trees = [0, 1, 2].map(tree); bench = makeBench(); floor = [0, 1, 2].map((b) => { if (b === 1) { const t = stoneTile(); return [t, t, t, t]; } return Array.from({ length: 4 }, () => (b === 0 ? dirtTile : grassTile)()); });   // бруківка одна й безшовна
   for (const c of FOES) bots.push({ img: c, white: flash(c) }); bots.push({ img: OWN, white: flash(OWN) });   // 0–2 — вороги, 3 — наш робот
+  const im = new Image(); im.src = 'img/aks.png'; await im.decode();
+  ['no', 'sword', 'kit', 'yes', 'bag', 'hat', 'cone'].forEach((k, i) => { const [c, x] = canvas(20, 21); x.drawImage(im, i * 20, 0, 20, 21, 0, 0, 20, 21); icons[k] = c; });
 }
