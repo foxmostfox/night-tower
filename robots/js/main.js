@@ -9,7 +9,7 @@ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disabl
 const $ = (id) => document.getElementById(id);
 const KEY = 'rb_save_v1', load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 let g = null, running = false, saveT = 0;
-const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, x: Math.round(g.p.x), y: Math.round(g.p.y) })); } catch { /* */ } };
+const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y) })); } catch { /* */ } };
 
 // ---------- полотно ----------
 const cv = $('scene'), ctx = cv.getContext('2d'), low = document.createElement('canvas'), lx = low.getContext('2d');
@@ -74,7 +74,7 @@ function drawPlayer(x, y) {
   const p = g.p, s = A.player, bob = p.moving ? Math.round(Math.abs(Math.sin(p.walk))) : 0;
   shadow(x, y, 8); lx.save(); lx.translate(x, y - bob); if (p.face < 0) lx.scale(-1, 1); lx.drawImage(s, -(s.width >> 1), -s.height + 1);
   // кулак: короткий замах уперед під час удару
-  if (p.swing > 0) { lx.fillStyle = '#2a2426'; lx.fillRect(8, -12, 6, 5); lx.fillStyle = '#8f8a8c'; lx.fillRect(9, -11, 4, 3); }
+  if (p.swing > 0) { lx.fillStyle = '#2a2426'; lx.fillRect(9, -9, 6, 5); lx.fillStyle = '#b9aea9'; lx.fillRect(10, -8, 4, 3); }
   lx.restore();
 }
 

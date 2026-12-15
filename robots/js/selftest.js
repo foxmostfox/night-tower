@@ -31,6 +31,7 @@ export async function run({ setG }) {
   { g.wait.length = 0; const n = g.bots.length; const o = { ...newGame().bots[0], x: 300, y: 300 }; g.bots.push(o); kill(g, o); run(9); ok('зламаний робот повертається', g.bots.length === n + 1, g.bots.length - n); }
   { g.p.x = 0; g.p.y = 5; g.events.length = 0; step(g, 0.02, { use: true }); ok('E біля верстака', g.events.some((e) => e.t === 'bench')); }
   { g.p.hp = 3; g.p.x = 200; const o = { ...newGame().bots.find((q) => q.b === 1), x: 202, y: 0 }; g.bots.push(o); o.cd = 0; o.chase = true; const m = g.metal; run(0.2); ok('загинув — знову біля верстака, метал лишився', Math.hypot(g.p.x, g.p.y) < 30 && g.p.hp > 90 && g.metal === m); }
+  { const k = g.kills, o = { ...newGame().bots[0], x: 300, y: 300 }; g.bots.push(o); kill(g, o); ok('поломки рахуються для рейтингу', g.kills === k + 1); }
   ok('радіус збирання не завеликий', PICK_R <= 14);
   out.push('ГОТОВО');
 }

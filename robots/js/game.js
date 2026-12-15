@@ -42,7 +42,7 @@ export function makeBot(b, at) {
 export function newGame(save = null) {
   const g = {
     t: 0, p: { x: 0, y: 24, hp: 100, max: 100, cd: 0, face: 1, walk: 0, hurt: 0, moving: false },
-    metal: save?.metal ?? 0, bp: save?.bp ?? 0, made: save?.made ?? 0,
+    metal: save?.metal ?? 0, bp: save?.bp ?? 0, made: save?.made ?? 0, kills: save?.kills ?? 0,
     bots: [], items: [], piles: [], wait: [], events: [],
   };
   for (let b = 0; b < 3; b++) {
@@ -115,6 +115,7 @@ export function hit(g) {
 
 // робот зламався: 4–6 шматків металу (дорожчі в далеких біомах) і з шансом 25% креслення
 export function kill(g, o) {
+  g.kills++;   // для рейтингу: скільки ворожих роботів зламано за всю гру
   g.bots.splice(g.bots.indexOf(o), 1); g.wait.push({ b: o.b, t: RESPAWN });
   const n = 4 + Math.floor(Math.random() * 3), drop = (kind, v) => { const a = Math.random() * Math.PI * 2, s = rand(14, 30); g.items.push({ kind, v, x: o.x, y: o.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, fly: false }); };
   for (let i = 0; i < n; i++) drop('metal', ROBO[o.b].val);

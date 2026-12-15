@@ -41,47 +41,41 @@ function grassTile() {
 export let floor = [];
 
 // ---------- роботи ----------
-// спрайт користувача; у кожному біомі панцир свого кольору, а око злих роботів червоне
-const SHELL = { '#ba9e7c': 0, '#b49a83': 1, '#9b7665': 2, '#927065': 3 }, LENS = { '#768f91': 0, '#5a6d73': 1, '#a0b1ab': 2 };
-const SKINS = [
-  { shell: ['#b07a5c', '#a87660', '#8a5a48', '#80543f'], lens: ['#c9503c', '#8a3326', '#f09a7a'] },   // іржавий
-  { shell: ['#9aa6b0', '#a3aeb6', '#6f7c88', '#66727e'], lens: ['#d04a3a', '#8e2d22', '#ff9b84'] },   // сталевий
-  { shell: ['#7f9a5a', '#86a062', '#5d7642', '#566e3c'], lens: ['#e0402e', '#9a2618', '#ff8a70'] },   // лісовий
-  { shell: null, lens: null },                                                                          // свій (як на картинці)
-];
-const hex = (r, g, b) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
-export const bots = [];
-function skin(img, s) {
-  const [c, x] = canvas(img.width, img.height); x.drawImage(img, 0, 0); if (!s.shell) return c;
-  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 0; i < a.length; i += 4) { const h = hex(a[i], a[i + 1], a[i + 2]), k = SHELL[h] ?? null, l = LENS[h] ?? null, to = k !== null ? s.shell[k] : l !== null ? s.lens[l] : null; if (to) { a[i] = parseInt(to.slice(1, 3), 16); a[i + 1] = parseInt(to.slice(3, 5), 16); a[i + 2] = parseInt(to.slice(5, 7), 16); } }
-  x.putImageData(d, 0, 0); return c;
-}
+export const bots = [];   // 0–2 — вороги, 3 — наш робот
 // білий силует — блимає, коли робота вдарили
 function flash(src) { const [c, x] = canvas(src.width, src.height); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; dot(x, '#fff', 0, 0, c.width, c.height); return c; }
 
-// ---------- гравець: постать у сірому капюшоні з темною смугою-візором (як у центрі картинки користувача) ----------
+// ---------- гравець: світлий робот-яйце з великим фіолетовим оком, антеною й рюкзаком (за малюнком користувача) ----------
 export const player = sprite([
-  '.....kkkkkkkk.....',
-  '....kgggggggwk....',
-  '...kgggggggggwk...',
-  '..kggggggggggggk..',
-  '..kgggggggggggggk.',
-  '..kggkkkkkkkkggk..',
-  '..kgkdddddddddkgk.',
-  '..kgkdcddddddckgk.',
-  '..kggkkkkkkkkkggk.',
-  '..kgggggggggggggk.',
-  '...kggggggggggk...',
-  '..kkssssssssssskk.',
-  '.kssskssssssskssk.',
-  '.ksskssssssssksk..',
-  '.kgk.ksssssssk.kgk',
-  '.kk..ksssssssk..kk',
-  '.....kssskssssk...',
-  '.....ksssksssk....',
-  '.....kkkk.kkkk....',
-], { k: '#2a2426', g: '#8f8a8c', w: '#c9c4c4', d: '#3d3538', c: '#7fd0d8', s: '#6d6467' });
+    '..........kk..........',
+    '.........kDdk.........',
+    '.........kddk.........',
+    '..........kk..........',
+    '...........k..........',
+    '...........k..........',
+    '...........k..........',
+    '.........kkkkk........',
+    '.......kkwwwppkk......',
+    '......kwwwwpppppk.....',
+    '.....kwwwwpppkkkkk....',
+    '.kkkkkwwwpppkLLLLk....',
+    'kbbbkwwwppppkLWlLkk...',
+    'kbbbkwwppppkLllqqLk...',
+    'kBBBkwppppppkLlqqkk...',
+    'kbbbkpppppppkLLLLkk...',
+    'kbbbkppppppppkkkksk...',
+    'kBBBkppppppppsssssk...',
+    'kBBBBkppppppsssssk....',
+    'kBBBBkpppppssssssk....',
+    '.kkkkkkpppssssssk.....',
+    '.......kkpsssskk......',
+    '........kkkkkk.k......',
+    '........k......k......',
+    '........k......k......',
+    '........k......k......',
+    '.......kk......kk.....',
+    '......................'
+], { k: '#2a2426', w: '#dcd4cf', p: '#b9aea9', s: '#8f8480', L: '#6e5a94', l: '#b39ddb', q: '#3a2d4a', W: '#ffffff', b: '#dcb88f', B: '#b38d68', d: '#4a4246', D: '#8a8086' });
 
 // ---------- дерева: на кожному біомі своє (суше в центрі, зеленіше на краях) ----------
 function tree(kind) {
@@ -206,9 +200,44 @@ const FOES = [
   ], { k: '#262a20', a: '#6f7f4c', b: '#4f5c36', c: '#8fa064', m: '#6f767c', L: '#7fa04a', l: '#5c7a34', r: '#b8241a', R: '#ff6a4a' }),
 ];
 
+// ---------- наш робот (його збираємо на верстаку): кругле тіло, бірюзова лінза, антена-пружинка — за малюнком користувача ----------
+const OWN = sprite([
+    '......................',
+    '........kkkkk.........',
+    '........ktTtk.........',
+    '........ktttk.........',
+    '........ktttk.........',
+    '........kkkkk.........',
+    '..........k...........',
+    '..........k...........',
+    '...........k..........',
+    '...........k..........',
+    '..........k...........',
+    '.......kkkkkkk........',
+    '......kkwwpppkk.......',
+    '....kkwwwppppppkk.....',
+    '....kwwwppppppppk.....',
+    '...kwwwppppppppppk....',
+    '..kkwwpppppppppppkk...',
+    '..kwwpppppppkkkkppk...',
+    '..kwppppppkkLLLLkkk...',
+    '..kpppppppkLHHllLkk...',
+    '..kppppppkLlHllllLk...',
+    '..kppppppkLllllllLk...',
+    '..kkpppppkLllllllLk...',
+    '...kpppppkLllllllLk...',
+    '....kpppppkLllllLk....',
+    '....kkppppkkLLLLkk....',
+    '......kksssskkkk......',
+    '.......kkkkkkkk.......',
+    '.......kk....kk.......',
+    '......kkk....kkk......',
+    '......................',
+    '......................'
+], { k: '#2a2426', w: '#b39c9e', p: '#9c8587', s: '#7d6769', t: '#8fb3b3', T: '#d2ebe6', L: '#5f8a8c', l: '#8fb3b3', H: '#c9e2dd' });
+
 // усе, що потребує картинки користувача, — після її завантаження
 export async function load() {
   seed = 7; trees = [0, 1, 2].map(tree); bench = makeBench(); floor = [0, 1, 2].map((b) => { if (b === 1) { const t = stoneTile(); return [t, t, t, t]; } return Array.from({ length: 4 }, () => (b === 0 ? dirtTile : grassTile)()); });   // бруківка одна й безшовна
-  const img = new Image(); img.src = 'img/robot.png'; await img.decode();
-  for (const c of FOES) bots.push({ img: c, white: flash(c) }); { const c = skin(img, SKINS[3]); bots.push({ img: c, white: flash(c) }); }   // 0–2 — вороги, 3 — робот гравця (картинка користувача)
+  for (const c of FOES) bots.push({ img: c, white: flash(c) }); bots.push({ img: OWN, white: flash(OWN) });   // 0–2 — вороги, 3 — наш робот
 }
