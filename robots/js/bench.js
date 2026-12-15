@@ -83,7 +83,7 @@ function code() {
   if (!g.tpl[cur] && !tpl().prog.length) {
     // ще нічого — велика кнопка «Створити код» (слова користувача)
     const b = el('button', 'big make', T('СТВОРИТИ КОД', 3));
-    b.onclick = () => { keep(); folded = false; render(); say('ПЕРЕТЯГУЙ БЛОКИ СПРАВА СЮДИ', '#ffe08a'); }; box.append(b); return;
+    b.onclick = () => { keep(); folded = false; render(); say(matchMedia('(max-aspect-ratio: 1/1)').matches ? 'ПЕРЕТЯГУЙ БЛОКИ ЗНИЗУ СЮДИ' : 'ПЕРЕТЯГУЙ БЛОКИ СПРАВА СЮДИ', '#ffe08a'); }; box.append(b); return;
   }
   const script = el('div', 'script');
   const hat = el('div', 'blk hat'); hat.style.setProperty('--c', '#ffbf00'); hat.append(ico('flag')); hat.insertAdjacentHTML('beforeend', T('КОЛИ РОБОТА СТВОРЕНО', 2)); script.append(hat);
@@ -105,7 +105,7 @@ function block(n, body) {
     // віконце для умови (шестикутник)
     const slot = el('span', 'cslot'); slot._node = n;
     if (n.c) slot.append(hexa(n.c)); else slot.innerHTML = T('УМОВА', 2, '#ffffff88');
-    slot.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); if (n.c) { keep(); n.c = null; render(); } else { target = n; code(); say('ТЕПЕР ОБЕРИ УМОВУ СПРАВА', '#ffe08a'); } };
+    slot.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); if (n.c) { keep(); n.c = null; render(); } else { target = n; code(); say(matchMedia('(max-aspect-ratio: 1/1)').matches ? 'ТЕПЕР ОБЕРИ УМОВУ ЗНИЗУ' : 'ТЕПЕР ОБЕРИ УМОВУ СПРАВА', '#ffe08a'); } };
     top.append(slot); b.append(top);
     const inner = stack(n.body); inner.classList.add('inner'); if (!n.body.length) inner.append(el('div', 'empty'));
     b.append(inner, el('div', 'bar bot'));

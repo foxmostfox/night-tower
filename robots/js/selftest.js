@@ -59,7 +59,8 @@ export async function run({ setG }) {
     // аура лікує, конус оглушає, самознищення
     const h = makeOwn({ name: 'ЛІКАР', acc: ['kit'], prog: [{ f: 'heal' }] }, { x: G.p.x + 3, y: G.p.y }); G.mine.push(h); c.hp = 50; c.x = G.p.x; c.y = G.p.y; c.prog = []; c.gen = makeOwn(c).gen;
     go(2.1); ok('лікувальна аура лікує поруч', c.hp >= 60, c.hp);
-    far(); const s1 = makeOwn({ name: 'К', acc: ['cone'], prog: [{ f: 'stun' }] }, { x: 100, y: 100 }); G.mine.push(s1);
+    far(); for (const o of G.bots) if (Math.hypot(o.x - 100, o.y - 100) < 40) { o.x = 300; o.y = -300; }
+    const s1 = makeOwn({ name: 'К', acc: ['cone'], prog: [{ f: 'stun' }] }, { x: 100, y: 100 }); G.mine.push(s1);
     const e2 = { ...newGame().bots[0], x: 106, y: 100 }; G.bots.push(e2); go(0.1); ok('конус оглушає ворога на 2 с', e2.stun > 1.5, e2.stun);
     const b1 = makeOwn({ name: 'БУМ', acc: [], prog: [{ f: 'boom' }] }, { x: 104, y: 100 }); e2.hp = 50; G.mine.push(b1); go(0.1);
     ok('самознищення: робота нема, ворогу -60', !G.mine.includes(b1) && !G.bots.includes(e2));
