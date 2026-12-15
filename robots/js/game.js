@@ -23,27 +23,27 @@ const RESPAWN = 8;
 export const COST_METAL = 20;                 // робот коштує 20 металу
 export const ACC_NAME = { sword: 'МЕЧ', kit: 'АПТЕЧКА', bag: 'МІШЕЧОК', hat: 'ШАПКА', cone: 'КОНУС' };
 export const ACC_HELP = { sword: 'АТАКА Б\'Є НА 12 ЗАМІСТЬ 4', kit: 'МОЖНА ЛІКУВАЛЬНУ АУРУ', bag: 'МОЖНА ЗБИРАТИ МЕТАЛ', hat: '+80 ХП', cone: 'МОЖНА ОГЛУШАТИ' };
-export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20;
+export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20, BUILD_CD = 10, MAX_OWN = 20;   // будівництво — раз на 10 с (слова користувача), не більше 20 наших роботів
 export const priceOf = (acc) => ({ metal: COST_METAL, bp: acc.length });   // кожен аксесуар — 1 креслення
-// функції коду (список користувача). need — без якого аксесуара не працює; soon — ще не придумано, що це
+// функції коду (список користувача). need — без якого аксесуара не працює
 export const FN = {
   c_res: { t: 'РЕСУРС ПОРУЧ', cond: true },
-  c_obj: { t: "ОБ'ЄКТ ПОРУЧ", cond: true, soon: true },
-  c_band: { t: 'БАНДУРИНА ПОРУЧ', cond: true, soon: true },
+  c_obj: { t: "ОБ'ЄКТ ПОРУЧ", cond: true },
+  c_band: { t: 'БАНДУРИНА ПОРУЧ', cond: true },
   c_player: { t: 'ГРАВЕЦЬ ПОРУЧ', cond: true },
   c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
   if: { t: 'ЯКЩО', box: true },
   until: { t: 'ПОКИ НЕ', box: true },
   go_pile: { t: 'ЙТИ ДО КУПИ' },
-  go_obj: { t: "ЙТИ ДО ОБ'ЄКТА", soon: true },
+  go_obj: { t: "ЙТИ ДО ОБ'ЄКТА" },
   go_res: { t: 'ЙТИ ДО РЕСУРСУ' },
   go_player: { t: 'ЙТИ ДО ГРАВЦЯ' },
   go_enemy: { t: 'ЙТИ ДО ВОРОГА' },
-  go_band: { t: 'ЙТИ ДО БАНДУРИНИ', soon: true },
+  go_band: { t: 'ЙТИ ДО БАНДУРИНИ' },
   attack: { t: 'АТАКА' },
   back: { t: 'ПОВЕРНУТИСЯ' },
   boom: { t: 'САМОЗНИЩЕННЯ' },
-  build: { t: 'БУДІВНИЦТВО', soon: true },
+  build: { t: 'БУДІВНИЦТВО' },
   collect: { t: 'ЗІБРАТИ', need: 'bag' },
   stun: { t: 'ОГЛУШЕННЯ', need: 'cone' },
   heal: { t: 'ЛІКУВАЛЬНА АУРА', need: 'kit' },
@@ -63,6 +63,9 @@ export function spotIn(b, p = null, away = 0) {
   }
   return { x: HALF[b] - 10, y: 0 };
 }
+
+// дерева стоять завжди на тих самих місцях: у кожному біомі своє
+export const TREES = []; { let s = 11; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; for (let b = 0; b < 3; b++) for (let i = 0; i < [35, 80, 150][b]; i++) { const h = HALF[b] - 4; const x = (r() * 2 - 1) * h, y = (r() * 2 - 1) * h; if (biomeOf(x, y) === b && Math.hypot(x, y) > 26) TREES.push({ x, y, b }); } }
 
 let nextId = 1;
 export function makeBot(b, at) {
@@ -176,6 +179,7 @@ function take(g, it) { if (it.kind === 'metal') g.metal += it.v; else g.bp += it
 
 // ---------- наші роботи ----------
 let ownId = 1;
+const BENCH = { x: 0, y: 4, bench: true };   // де стоїть верстак (бандурина)
 export function makeOwn(t, at = { x: 0, y: 10 }) {
   const acc = [...(t.acc || [])], max = OWN_HP + (acc.includes('hat') ? 80 : 0);
   const r = { id: ownId++, own: true, name: t.name || 'РОБОТ', prog: JSON.parse(JSON.stringify(t.prog || [])), acc, x: at.x, y: at.y, hp: Math.min(max, t.hp ?? max), max,
@@ -212,26 +216,31 @@ function look(g, r, what, R) {
   if (what === 'pile') return nearest(g.piles, r, R, (q) => q.left > 0);
   if (what === 'player') return Math.hypot(g.p.x - r.x, g.p.y - r.y) < R ? g.p : null;
   if (what === 'enemy') return nearest(g.bots, r, R);
-  return null;   // об'єкт і бандурина — ще не придумано
+  // бандурина — це верстак; об'єкт — усе, крім гравця (слова користувача): купи, верстак, роботи, метал, дерева
+  if (what === 'band') return Math.hypot(r.x, r.y - 4) < R ? BENCH : null;
+  if (what === 'obj') return nearest([...g.piles.filter((q) => q.left > 0), BENCH, ...g.bots, ...g.mine.filter((m) => m !== r), ...g.items.filter((it) => !it.fly), ...TREES], r, R);
+  return null;
 }
 const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1 };
 function own(g, r, dt) {
   r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
-  r.check = (c) => !!look(g, r, c.slice(2), NEAR);
+  r.check = (c) => !!c && !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
+  r.bcd = Math.max(0, (r.bcd || 0) - dt);
+  if (Math.hypot(r.x, r.y - 4) < 12) unload(g, r);   // біля верстака мішечок вивантажується сам
   if (r.busy <= 0) start(g, r);
   if (!g.mine.includes(r)) return;
   r.busy -= dt;
   // ходьба: «йти до …» — 1 секунда (слова користувача); «повернутися» — до верстака
   if (r.act?.startsWith('go_') || r.act === 'back') {
     const t = r.act === 'back' ? { x: 0, y: 8 } : look(g, r, r.act.slice(3), 200);
-    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = r.act === 'back' ? 2 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } else if (r.act === 'back') { unload(g, r); r.busy = 0; } }
+    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = r.act === 'back' ? 2 : t.bench ? 9 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } else if (r.act === 'back') { unload(g, r); r.busy = 0; } }
     else if (r.act !== 'back') r.busy = Math.min(r.busy, 0.25);
   }
 }
 function unload(g, r) { if (r.bag || r.bagBp) { g.metal += r.bag; g.bp += r.bagBp; say(g, 'unload', { x: r.x, y: r.y, v: r.bag, bp: r.bagBp }); r.bag = r.bagBp = 0; } }
 function start(g, r) {
   const f = r.gen.next().value, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
-  if (fn?.soon || (fn?.need && !r.acc.includes(fn.need))) { r.busy = 0.25; return; }   // не працює — швидко далі
+  if (fn?.need && !r.acc.includes(fn.need)) { r.busy = 0.25; return; }   // нема потрібного аксесуара — швидко далі
   if (f === 'back') r.busy = 40;
   else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = r.acc.includes('sword') ? 12 : 4; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {
@@ -241,5 +250,12 @@ function start(g, r) {
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
   else if (f === 'heal') { let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + 5); n++; } say(g, 'aura', { x: r.x, y: r.y, n }); }
+  else if (f === 'build') {
+    // будує нового робота — такого самого, як він сам; платить метал і креслення зі складу гравця
+    if (r.bcd > 0 || g.mine.length >= MAX_OWN) { r.busy = 0.25; return; }
+    const c = priceOf(r.acc); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
+    g.metal -= c.metal; g.bp -= c.bp; g.made++; r.bcd = BUILD_CD; r.swing = 0.25;
+    const n = makeOwn({ name: r.name, prog: r.prog, acc: r.acc }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
+  }
   else if (f === 'boom') { for (const o of [...g.bots]) if (Math.hypot(o.x - r.x, o.y - r.y) < 14) { o.hp -= 60; o.hurt = 0.2; if (o.hp <= 0) kill(g, o); } lose(g, r, 'boom'); }
 }

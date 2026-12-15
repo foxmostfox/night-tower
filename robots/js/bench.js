@@ -8,11 +8,11 @@ const $ = (id) => document.getElementById(id);
 const T = (t, k = 2, c = '#fff') => pixelText(t, k, c);
 const img = (c, k) => { const q = document.createElement('canvas'); q.width = c.width * k; q.height = c.height * k; const x = q.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, q.width, q.height); q.className = 'pic'; return q; };
 const tall = () => matchMedia('(max-aspect-ratio: 1/1), (max-height: 480px)').matches;   // телефон — дрібніше
-let g = null, cur = 0, draft = null, target = null, wantCond = null, folded = false, hover = -1, say = () => {};
+let g = null, cur = 0, draft = null, target = null, folded = false, hover = -1, say = () => {};
 
 export function isOpen() { return !$('bench').hidden; }
 export function open(game, toast) {
-  g = game; say = toast; target = null; wantCond = null;
+  g = game; say = toast; target = null;
   $('bench').hidden = false; render();
 }
 export function close() { $('bench').hidden = true; }
@@ -28,7 +28,7 @@ function slots() {
   g.tpl.forEach((t, i) => {
     const b = document.createElement('button'); b.className = 'slot' + (i === cur ? ' on' : '') + (t ? '' : ' empty');
     if (t) b.append(img(A.robotPic(t.acc).img, 1)); else b.innerHTML = T(String(i + 1), 2, '#d8cfc8');
-    b.onclick = () => { cur = i; draft = null; target = null; wantCond = null; render(); };
+    b.onclick = () => { cur = i; draft = null; target = null; render(); };
     b.onpointerenter = () => { hover = i; left(); }; b.onpointerleave = () => { hover = -1; left(); };
     box.append(b);
   });
@@ -62,58 +62,179 @@ function left() {
   };
 }
 
-// ---------- код ----------
+// ---------- код, як у Scratch: кольорові блоки-пазли, ЯКЩО / ПОКИ НЕ обгортають інші блоки, умови — шестикутники ----------
+// колір і іконки кожного блока (кольори — як у Scratch)
+const LOOK = {
+  go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_band: ['#4c97ff', 'go', 'bench'],
+  back: ['#4c97ff', 'home'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
+  c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
+  if: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
+};
+const ico = (n) => (A.blockIcons[n] ? img(A.blockIcons[n], 2) : img(A.icons[n], 1));
+const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
+// вміст блока: іконки + напис
+function face(id, into) { const [, ...ic] = LOOK[id]; for (const n of ic) into.append(ico(n)); into.insertAdjacentHTML('beforeend', T(FN[id].t, 2)); return into; }
+function hexa(id) { const h = el('span', 'hex'); h.style.setProperty('--c', LOOK[id][0]); return face(id, h); }
+const noNeed = (id) => FN[id].need && !tpl().acc.includes(FN[id].need);
+
+const where = new Map();   // масив рядків коду → його елемент на екрані (куди кидати блоки)
 function code() {
-  const box = $('code'); box.innerHTML = ''; const prog = tpl().prog;
-  if (!prog.length) {
-    // порожньо — велика кнопка «Створити код» (слова користувача)
-    const b = document.createElement('button'); b.className = 'big make'; b.innerHTML = T('СТВОРИТИ КОД', 3);
-    b.onclick = () => { folded = false; render(); say('ОБИРАЙ ФУНКЦІЇ СПРАВА', '#ffe08a'); }; box.append(b); return;
+  const box = $('code'); box.innerHTML = ''; where.clear();
+  if (!g.tpl[cur] && !tpl().prog.length) {
+    // ще нічого — велика кнопка «Створити код» (слова користувача)
+    const b = el('button', 'big make', T('СТВОРИТИ КОД', 3));
+    b.onclick = () => { keep(); folded = false; render(); say('ПЕРЕТЯГУЙ БЛОКИ СПРАВА СЮДИ', '#ffe08a'); }; box.append(b); return;
   }
-  const walk = (body, depth) => {
-    for (const n of body) {
-      const row = document.createElement('div'); row.className = 'ln' + (n.body ? ' blk' : '') + (n === target ? ' target' : ''); row.style.paddingLeft = 8 + depth * 22 + 'px';
-      const f = FN[n.f], txt = n.body ? `${f.t} ${FN[n.c].t}:` : f.t;
-      row.innerHTML = T(txt, 2, n.body ? '#ffe08a' : f.soon ? '#9a8f8a' : '#fff');
-      if (n.body) row.onclick = () => { target = target === n ? null : n; code(); };
-      const x = document.createElement('button'); x.className = 'del'; x.innerHTML = T('Х', 2, '#ff7a64');
-      x.onclick = (e) => { e.stopPropagation(); keep(); body.splice(body.indexOf(n), 1); if (target && !has(tpl().prog, target)) target = null; render(); };
-      row.append(x); box.append(row);
-      if (n.body) { walk(n.body, depth + 1); if (n === target) hint(depth + 1); }
-    }
-  };
-  const hint = (depth) => { const h = document.createElement('div'); h.className = 'here'; h.style.marginLeft = 8 + depth * 22 + 'px'; h.innerHTML = T('+ СЮДИ', 2, '#ffe08a'); box.append(h); };
-  walk(prog, 0); if (!target) hint(0);
+  const script = el('div', 'script');
+  const hat = el('div', 'blk hat'); hat.style.setProperty('--c', '#ffbf00'); hat.append(ico('flag')); hat.insertAdjacentHTML('beforeend', T('КОЛИ РОБОТА СТВОРЕНО', 2)); script.append(hat);
+  script.append(stack(tpl().prog));
+  const cap = el('div', 'blk cap'); cap.style.setProperty('--c', '#ffab19'); cap.append(ico('loop')); cap.insertAdjacentHTML('beforeend', T('І ЗНОВУ ПО КОЛУ', 2)); script.append(cap);
+  box.append(script);
+  if (!tpl().prog.length) box.append(el('div', 'tip', T('ПЕРЕТЯГНИ БЛОК ПІД ПРАПОРЕЦЬ.\nВИКИНЬ БЛОК З КОДУ - ВІН ЗНИКНЕ', 2, '#d8cfc8')));
+}
+function stack(body) {
+  const s = el('div', 'stack'); where.set(body, s); s._body = body;
+  for (const n of body) s.append(block(n, body));
+  return s;
+}
+function block(n, body) {
+  const [col] = LOOK[n.f], b = el('div', 'blk' + (n.body ? ' c' : '') + (n === target ? ' target' : '') + (noNeed(n.f) ? ' off' : ''));
+  b.style.setProperty('--c', col); b._node = n; b._body = body;
+  if (n.body) {
+    const top = el('div', 'bar'); top.append(ico(LOOK[n.f][1])); top.insertAdjacentHTML('beforeend', T(FN[n.f].t, 2));
+    // віконце для умови (шестикутник)
+    const slot = el('span', 'cslot'); slot._node = n;
+    if (n.c) slot.append(hexa(n.c)); else slot.innerHTML = T('УМОВА', 2, '#ffffff88');
+    slot.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); if (n.c) { keep(); n.c = null; render(); } else { target = n; code(); say('ТЕПЕР ОБЕРИ УМОВУ СПРАВА', '#ffe08a'); } };
+    top.append(slot); b.append(top);
+    const inner = stack(n.body); inner.classList.add('inner'); if (!n.body.length) inner.append(el('div', 'empty'));
+    b.append(inner, el('div', 'bar bot'));
+    top.onclick = () => { if (drag?.moved) return; target = target === n ? null : n; code(); };
+  } else face(n.f, b);
+  grab(b, { node: n, body });
+  return b;
 }
 const has = (body, n) => body.some((x) => x === n || (x.body && has(x.body, n)));
 
+// натиснути на блок справа — він стає в кінець коду (або всередину виділеного ЯКЩО / ПОКИ НЕ)
 function add(node) {
   keep(); const prog = tpl().prog;
-  if (lines(prog) + 1 > MAX_LINES) { say(`НЕ БІЛЬШЕ ${MAX_LINES} РЯДКІВ`, '#ff7a64'); return; }
+  if (lines(prog) + 1 > MAX_LINES) { say(`НЕ БІЛЬШЕ ${MAX_LINES} БЛОКІВ`, '#ff7a64'); return; }
   (target ? target.body : prog).push(node);
-  if (node.body) target = node;   // нова умова — далі додаємо всередину неї
-  render(); const box = $('code'); box.scrollTop = box.scrollHeight;
+  if (node.body) target = node;   // нова обгортка — далі додаємо всередину неї
+  render();
+}
+function tapFn(id) {
+  const f = FN[id];
+  if (f.cond) {   // умова: у порожнє віконце виділеної обгортки, інакше — нове ЯКЩО з нею
+    if (target && !target.c) { keep(); target.c = id; render(); return; }
+    add({ f: 'if', c: id, body: [] }); return;
+  }
+  if (noNeed(id)) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
+  add(f.box ? { f: id, c: null, body: [] } : { f: id });
 }
 
-// ---------- функції (праворуч, ховаються стрілкою) ----------
+// ---------- перетягування (мишкою і пальцем) ----------
+let drag = null, ghost = null, mark = null;
+function grab(b, payload) {
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || drag) return; e.stopPropagation();
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, el: b, p: payload, moved: false, mouse: e.pointerType === 'mouse' };
+    // пальцем: потримати — і тягнути в будь-який бік; або одразу тягнути вбік (вгору-вниз — це прокрутка)
+    if (!drag.mouse) drag.hold = setTimeout(() => { if (drag && !drag.moved) begin(drag.x, drag.y); }, 320);
+  });
+}
+function begin(x, y) {
+  drag.moved = true; clearTimeout(drag.hold);
+  const src = drag.el.classList.contains('c') ? drag.el : drag.el;
+  ghost = src.cloneNode(true); ghost.classList.add('ghost'); ghost.classList.remove('target');
+  const r = src.getBoundingClientRect(); drag.dx = x - r.left; drag.dy = y - r.top; ghost.style.width = r.width + 'px';
+  $('bench').append(ghost); if (drag.p.node) drag.el.classList.add('moving');
+  navigator.vibrate?.(15); follow(x, y);
+}
+function follow(x, y) {
+  ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px)`;
+  const t = dropAt(x, y); mark?.remove(); mark = null;
+  document.querySelectorAll('#code .cslot.hot').forEach((s) => s.classList.remove('hot'));
+  if (!t) return;
+  if (t.slot) { t.slot.classList.add('hot'); return; }
+  mark = el('div', 'drop'); const host = where.get(t.body); const kids = [...host.children].filter((k) => k.classList.contains('blk') && !k.classList.contains('moving'));
+  const all = [...host.children].filter((k) => k.classList.contains('blk')); const before = all[t.index];
+  if (before) host.insertBefore(mark, before); else host.append(mark);
+  void kids;
+}
+// куди впаде блок під пальцем: {slot} — у віконце умови; {body, index} — між блоками; null — поза кодом (викинути)
+function dropAt(x, y) {
+  const hit = document.elementFromPoint(x, y); if (!hit || !hit.closest('#code')) return null;
+  const cond = drag.p.fn ? FN[drag.p.fn].cond : false;
+  if (cond) { const s = hit.closest('.cslot'); if (s && s._node) return { slot: s }; }
+  const b = hit.closest('#code .blk:not(.hat):not(.cap)');
+  if (b && !b.classList.contains('moving') && !(drag.p.node && drag.el.contains(b))) {
+    const r = (b.querySelector(':scope > .bar') || b).getBoundingClientRect(), i = b._body.indexOf(b._node);
+    if (b.classList.contains('c')) {
+      if (hit.closest('.bar.bot') === b.querySelector(':scope > .bar.bot')) return { body: b._body, index: i + 1 };
+      if (y < r.top + r.height / 2) return { body: b._body, index: i };
+      return { body: b._node.body, index: 0 };
+    }
+    return { body: b._body, index: y < r.top + r.height / 2 ? i : i + 1 };
+  }
+  const inner = hit.closest('.inner'); if (inner && !(drag.p.node && drag.el.contains(inner))) return { body: inner._body, index: inner._body.length };
+  if (hit.closest('.hat')) return { body: tpl().prog, index: 0 };
+  return { body: tpl().prog, index: tpl().prog.length };
+}
+function finish(x, y) {
+  const t = dropAt(x, y), p = drag.p; ghost.remove(); ghost = null; mark?.remove(); mark = null;
+  drag.el.classList.remove('moving');
+  keep();
+  if (p.fn) {   // новий блок зі списку
+    const f = FN[p.fn];
+    if (!t) return;
+    if (f.cond) { if (t.slot) t.slot._node.c = p.fn; else ins(t, { f: 'if', c: p.fn, body: [] }); }
+    else if (noNeed(p.fn)) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
+    else if (lines(tpl().prog) + 1 > MAX_LINES) { say(`НЕ БІЛЬШЕ ${MAX_LINES} БЛОКІВ`, '#ff7a64'); return; }
+    else ins(t, f.box ? { f: p.fn, c: null, body: [] } : { f: p.fn });
+  } else {      // блок із коду: перенести або викинути
+    const i = p.body.indexOf(p.node);
+    if (!t || t.slot) { p.body.splice(i, 1); if (target && !has(tpl().prog, target)) target = null; say('БЛОК ВИКИНУТО', '#d8cfc8'); }
+    else { p.body.splice(i, 1); ins(t.body === p.body && t.index > i ? { ...t, index: t.index - 1 } : t, p.node); }
+  }
+  render();
+}
+function ins(t, node) { t.body.splice(t.index, 0, node); }
+addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved) {
+    if (Math.hypot(dx, dy) < 7) return;
+    if (!drag.mouse && Math.abs(dy) > Math.abs(dx)) { clearTimeout(drag.hold); drag = null; return; }   // палець пішов угору-вниз — це прокрутка
+    begin(e.clientX, e.clientY);
+  }
+  follow(e.clientX, e.clientY);
+});
+addEventListener('touchmove', (e) => { if (drag?.moved) e.preventDefault(); }, { passive: false });
+const up = (e) => {
+  if (!drag || e.pointerId !== drag.id) return; clearTimeout(drag.hold);
+  if (drag.moved) { finish(e.clientX, e.clientY); setTimeout(() => { drag = null; }); }
+  else { const p = drag.p; drag = null; if (p.fn && e.type === 'pointerup') tapFn(p.fn); }
+};
+addEventListener('pointerup', up); addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id && !drag.moved) { clearTimeout(drag.hold); drag = null; } });
+
+// ---------- блоки справа (ховаються стрілкою) ----------
 function fns() {
   $('fold').innerHTML = T(folded ? '<' : '>', 3); $('fold').onclick = () => { folded = !folded; render(); };
   const box = $('fnlist'); box.innerHTML = '';
-  const head = (t) => { const h = document.createElement('div'); h.className = 'fh'; h.innerHTML = T(t, 2, '#ffe08a'); box.append(h); };
-  const btn = (id) => {
-    const f = FN[id], need = f.need && !tpl().acc.includes(f.need), b = document.createElement('button');
-    b.className = 'fn' + (f.cond ? ' cond' : '') + (f.box ? ' boxf' : '') + (f.soon || need ? ' off' : '') + (wantCond && f.cond ? ' pick' : '') + (wantCond === id ? ' on' : '');
-    b.innerHTML = T(f.t + (f.soon ? ' ?' : ''), 2, f.soon || need ? '#bdb2ad' : '#fff');
-    if (need) b.append(img(A.icons[f.need], 1));
-    b.onclick = () => {
-      if (f.soon) { say(`${f.t}: ЩЕ НЕ ПРИДУМАНО, ЩО ЦЕ`, '#ffe08a'); return; }
-      if (f.box) { wantCond = wantCond === id ? null : id; fns(); if (wantCond) say('ТЕПЕР ОБЕРИ УМОВУ', '#ffe08a'); return; }
-      if (f.cond) { add({ f: wantCond || 'if', c: id, body: [] }); wantCond = null; return; }
-      if (need) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
-      add({ f: id });
-    };
-    box.append(b);
+  const head = (t, c) => { const h = el('div', 'fh'); h.innerHTML = `<i style="background:${c}"></i>` + T(t, 2, '#ffe08a'); box.append(h); };
+  const put = (id) => {
+    const f = FN[id], b = el('div', 'blk pal' + (f.box ? ' c' : '') + (noNeed(id) ? ' off' : ''));
+    b.style.setProperty('--c', LOOK[id][0]);
+    if (f.cond) { b.classList.add('hexwrap'); b.append(hexa(id)); }
+    else if (f.box) { const top = el('div', 'bar'); top.append(ico(LOOK[id][1])); top.insertAdjacentHTML('beforeend', T(f.t, 2)); top.append(el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); b.append(top, el('div', 'inner mini'), el('div', 'bar bot')); }
+    else face(id, b);
+    if (noNeed(id)) b.append(img(A.icons[f.need], 1));
+    grab(b, { fn: id }); box.append(b);
   };
-  head('УМОВИ'); for (const id of ['if', 'until']) btn(id); for (const id of Object.keys(FN)) if (FN[id].cond) btn(id);
-  head('ДІЇ'); for (const id of Object.keys(FN)) if (!FN[id].cond && !FN[id].box) btn(id);
+  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('until');
+  head('УМОВИ', '#5cb1d6'); for (const id of ['c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
+  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_res', 'go_pile', 'go_obj', 'go_band', 'back']) put(id);
+  head('ДІЇ', '#ff6680'); for (const id of ['attack', 'collect', 'heal', 'stun', 'build', 'boom']) put(id);
 }

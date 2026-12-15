@@ -303,6 +303,24 @@ export function robotPic(acc = []) {
   for (const a of ['kit', 'hat', 'cone', 'sword']) if (acc.includes(a)) x.drawImage(WEAR[a].img, WEAR[a].x, WEAR[a].y);
   const v = { img: c, white: flash(c) }; pics.set(key, v); return v;
 }
+// ---------- іконки для блоків коду (10×10, на екрані вдвічі більші) ----------
+const K = '#2a2426';
+export const blockIcons = {
+  go: sprite(['..........', '.....k....', '.....kk...', 'kkkkkkwk..', 'kwwwwwwwk.', 'kwwwwwwwwk', 'kwwwwwwwk.', 'kkkkkkwk..', '.....kk...', '.....k....'], { k: K, w: '#ffffff' }),
+  pile: sprite(['..........', '..........', '....kk....', '...kwgk...', '..kgwggk..', '.kggkgwgk.', 'kgwggggggk', 'kgggwggwgk', 'kkkkkkkkkk', '..........'], { k: K, w: '#e4e8ec', g: '#9aa2aa' }),
+  res: sprite(['..........', '.kkkkk....', 'kwwgggk...', 'kgggggk...', '.kkkkk....', '....kkkkk.', '...kwwgggk', '...kgggggk', '....kkkkk.', '..........'], { k: K, w: '#e4e8ec', g: '#9aa2aa' }),
+  player: sprite(['....k.....', '...kdk....', '....k.....', '..kkkkk...', '.kwwwwkkk.', 'kwwwwkllk.', 'kpppkllqk.', 'kppppkkk..', '.kpppppk..', '..kk.kk...'], { k: K, d: '#4a4246', w: '#dcd4cf', p: '#b9aea9', l: '#b39ddb', q: '#3a2d4a' }),
+  enemy: sprite(['....k.....', '..kkkkkk..', '.kaaaaaak.', '.kakkkkak.', '.kakrrkak.', '.kakkkkak.', '.kaaaaaak.', '..kkkkkk..', '..kk..kk..', '.kkk..kkk.'], { k: K, a: '#a8633f', r: '#ff5a3a' }),
+  bench: sprite(['..kk..kk..', '.kmmk.kyk.', '..kk...k..', 'kkkkkkkkkk', 'kttttttttk', 'kkkkkkkkkk', '.kb....kb.', '.kb....kb.', '.kb....kb.', '.kk....kk.'], { k: K, m: '#9aa2aa', y: '#e0b84e', t: '#c59a74', b: '#7a5442' }),
+  obj: sprite(['kkkkkkkkkk', 'kbttttttbk', 'ktbttttbtk', 'kttbttbttk', 'ktttbbtttk', 'ktttbbtttk', 'kttbttbttk', 'ktbttttbtk', 'kbttttttbk', 'kkkkkkkkkk'], { k: K, t: '#c59a74', b: '#8e6448' }),
+  home: sprite(['....kk....', '...kwwk...', '..kwwwwk..', '.kwwwwwwk.', 'kkwwwwwwkk', '.kwwkkwwk.', '.kwwkkwwk.', '.kwwkkwwk.', '.kkkkkkkk.', '..........'], { k: K, w: '#ffffff' }),
+  boom: sprite(['....k.....', '.k..ky..k.', '..kkyyykk.', '.kyyooyyk.', 'kkyorroyk.', '.kyorroykk', '.kyyooyyk.', '.kkyyykk..', '.k..yk..k.', '.....k....'], { k: K, y: '#ffe08a', o: '#ffab19', r: '#e0503a' }),
+  gear: sprite(['...k..k...', '..kykkyk..', '.kyyyyyyk.', 'kkyykkyykk', '.kyk..kyk.', '.kyk..kyk.', 'kkyykkyykk', '.kyyyyyyk.', '..kykkyk..', '...k..k...'], { k: K, y: '#ffffff' }),
+  ask: sprite(['..kkkkk...', '.kwwwwwk..', 'kwwkkkwwk.', '.kk..kwwk.', '....kwwk..', '...kwwk...', '...kwwk...', '....kk....', '...kwwk...', '....kk....'], { k: K, w: '#ffffff' }),
+  loop: sprite(['...kkkk.k.', '..kwwwwkwk', '.kwkkkkwwk', 'kwk..kwwwk', 'kwk...kkk.', 'kwk.......', 'kwk...kk..', '.kwkkkkwk.', '..kwwwwk..', '...kkkk...'], { k: K, w: '#ffffff' }),
+  flag: sprite(['kk........', 'kgkkkk.kk.', 'kggggkkggk', 'kggggggggk', 'kggggggggk', 'kgkkggggk.', 'kk..kkkk..', 'kk........', 'kk........', 'kk........'], { k: K, g: '#59c059' }),
+};
+
 // іконки користувача (меч, аптечка, мішечок, шапка, конус, ✓, ✗) — для меню верстака
 export const icons = {};
 

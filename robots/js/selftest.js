@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, FN, COST_METAL } from './game.js';
+import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -63,7 +63,19 @@ export async function run({ setG }) {
     const e2 = { ...newGame().bots[0], x: 106, y: 100 }; G.bots.push(e2); go(0.1); ok('конус оглушає ворога на 2 с', e2.stun > 1.5, e2.stun);
     const b1 = makeOwn({ name: 'БУМ', acc: [], prog: [{ f: 'boom' }] }, { x: 104, y: 100 }); e2.hp = 50; G.mine.push(b1); go(0.1);
     ok('самознищення: робота нема, ворогу -60', !G.mine.includes(b1) && !G.bots.includes(e2));
-    ok("бандурина й об'єкт поки позначені «ще не придумано»", FN.c_band.soon && FN.go_band.soon && FN.build.soon);
+    // бандурина = верстак; об'єкт = усе, крім гравця; будівництво = робот будує робота
+    { const w = makeOwn({ name: 'Ш', acc: [], prog: [{ f: 'until', c: 'c_band', body: [{ f: 'go_band' }] }] }, { x: 90, y: -60 }); G.mine.push(w); go(14);
+      ok('«йти до бандурини» приводить до верстака', Math.hypot(w.x, w.y) < 20, Math.round(Math.hypot(w.x, w.y))); G.mine.splice(G.mine.indexOf(w), 1); }
+    { const w = makeOwn({ name: 'О', acc: [], prog: [] }, { x: 300, y: 300 }); G.mine.push(w); for (const o of G.bots) if (Math.hypot(o.x - 300, o.y - 300) < 30) { o.x = 140; o.y = 140; }
+      for (const q of G.piles) if (Math.hypot(q.x - 300, q.y - 300) < 30) q.left = 0; G.items.length = 0; G.p.x = 302; G.p.y = 300; go(0.05);
+      const near = () => w.check('c_obj'), treeNear = TREES.some((tr) => Math.hypot(tr.x - 300, tr.y - 300) < 18);
+      ok("гравець — не об'єкт", treeNear || !near());
+      G.items.push({ kind: 'metal', v: 1, x: 305, y: 300, vx: 0, vy: 0, age: 1, fly: false }); go(0.05); ok("метал на землі — об'єкт", near());
+      G.items.length = 0; const e9 = { ...newGame().bots[0], x: 306, y: 300 }; G.bots.push(e9); go(0.05); ok("ворожий робот — теж об'єкт", near()); G.bots.splice(G.bots.indexOf(e9), 1); G.mine.splice(G.mine.indexOf(w), 1); }
+    { far(); G.metal = 100; G.bp = 0; const n0 = G.mine.length, m0 = G.made; const bu = makeOwn({ name: 'БУДІВЕЛЬНИК', acc: [], prog: [{ f: 'build' }] }, { x: 40, y: 40 }); G.mine.push(bu);
+      go(1); ok('будівництво: робот збудував робота за 20 металу', G.mine.length === n0 + 2 && G.metal === 80 && G.made === m0 + 1, [G.mine.length - n0, G.metal]);
+      go(5); ok('будує не частіше, ніж раз на 10 с', G.metal >= 60, G.metal);
+      for (const x of [...G.mine]) if (x.name === 'БУДІВЕЛЬНИК') G.mine.splice(G.mine.indexOf(x), 1); }
     // клік по своєму роботу — половина ціни назад
     const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + 10 && G.bp === bb + 1 && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
     // вороги б'ють і наших роботів

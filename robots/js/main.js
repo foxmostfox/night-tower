@@ -1,6 +1,6 @@
 // Малювання, керування й екран гри. Правила — у game.js, картинки — в art.js.
 import * as A from './art.js';
-import { newGame, step, scrap, biomeOf, HALF, ROBO, BENCH_R, PICK_R } from './game.js';
+import { newGame, step, scrap, biomeOf, HALF, ROBO, BENCH_R, PICK_R, TREES } from './game.js';
 import * as Bench from './bench.js';
 import { pixelText, glyphs } from './font.js';
 
@@ -23,7 +23,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // дерева стоять завжди на тих самих місцях: у кожному біомі своє
-const decor = []; { let s = 11; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; for (let b = 0; b < 3; b++) for (let i = 0; i < [35, 80, 150][b]; i++) { const h = HALF[b] - 4; const x = (r() * 2 - 1) * h, y = (r() * 2 - 1) * h; if (biomeOf(x, y) === b && Math.hypot(x, y) > 26) decor.push({ x, y, b }); } }
+const decor = TREES;
 
 // піксельний текст просто на полотні (той самий шрифт, що й на екрані)
 function text(t, x, y, col = '#fff', line = '#2a2426') {
@@ -144,6 +144,8 @@ function events() {
     else if (e.t === 'aura' && e.n) pop('+5', e.x, e.y - 6, '#a6f08a');
     else if (e.t === 'unload') pop('+' + e.v, e.x, e.y - 6, '#dfe4ea');
     else if (e.t === 'rtake') pop('+' + e.n, e.x, e.y - 6, '#c9e2dd');
+    else if (e.t === 'rbuilt') { pop('НОВИЙ РОБОТ!', e.x, e.y - 6, '#a6f08a'); }
+    else if (e.t === 'rpoor') pop('МАЛО МЕТАЛУ', e.x, e.y - 6, '#ff7a64');
     else if (e.t === 'far') toast('ВЕРСТАК ДАЛЕКО - ЙДИ ЗА СТРІЛКОЮ');
     else if (e.t === 'dead') toast('ТЕБЕ ЗЛАМАЛИ! ТИ БІЛЯ ВЕРСТАКА', '#ff7a64');
   }
