@@ -79,7 +79,7 @@ function drawPlayer(x, y) {
   const p = g.p, s = A.player, bob = p.moving ? Math.round(Math.abs(Math.sin(p.walk))) : 0;
   shadow(x, y, 8); lx.save(); lx.translate(x, y - bob); if (p.face < 0) lx.scale(-1, 1); lx.drawImage(s, -(s.width >> 1), -s.height + 1);
   // кулак: короткий замах уперед під час удару
-  if (p.swing > 0) { lx.fillStyle = '#2a2426'; lx.fillRect(9, -9, 6, 5); lx.fillStyle = '#b9aea9'; lx.fillRect(10, -8, 4, 3); }
+  if (p.swing > 0) { lx.fillStyle = '#2a2426'; lx.fillRect(6, -14, 6, 5); lx.fillStyle = '#9c8c88'; lx.fillRect(7, -13, 4, 3); }
   lx.restore();
 }
 

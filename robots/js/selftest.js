@@ -73,7 +73,7 @@ export async function run({ setG }) {
       G.items.push({ kind: 'metal', v: 1, x: 305, y: 300, vx: 0, vy: 0, age: 1, fly: false }); go(0.05); ok("метал на землі — об'єкт", near());
       G.items.length = 0; const e9 = { ...newGame().bots[0], x: 306, y: 300 }; G.bots.push(e9); go(0.05); ok("ворожий робот — теж об'єкт", near()); G.bots.splice(G.bots.indexOf(e9), 1); G.mine.splice(G.mine.indexOf(w), 1); }
     { far(); G.metal = 100; G.bp = 0; const n0 = G.mine.length, m0 = G.made; const bu = makeOwn({ name: 'БУДІВЕЛЬНИК', acc: [], prog: [{ f: 'build' }] }, { x: 40, y: 40 }); G.mine.push(bu);
-      go(1); ok('будівництво: робот збудував робота за 20 металу', G.mine.length === n0 + 2 && G.metal === 80 && G.made === m0 + 1, [G.mine.length - n0, G.metal]);
+      go(1); const nb = G.mine.filter((x) => x.name === 'БУДІВЕЛЬНИК').length; ok('будівництво: робот збудував робота за 20 металу', nb === 2 && G.metal === 80 && G.made === m0 + 1, [nb, G.metal]); void n0;
       go(5); ok('будує не частіше, ніж раз на 10 с', G.metal >= 60, G.metal);
       for (const x of [...G.mine]) if (x.name === 'БУДІВЕЛЬНИК') G.mine.splice(G.mine.indexOf(x), 1); }
     // клік по своєму роботу — половина ціни назад
