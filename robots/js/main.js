@@ -188,7 +188,7 @@ async function start() {
   $('b-hit').innerHTML = pixelText('БИТИ', 2); $('b-pick').innerHTML = pixelText('ЗІБРАТИ', 2); $('b-use').innerHTML = pixelText('ВЕРСТАК', 2);
   $('b-close').innerHTML = pixelText('Х', 3); $('b-close').onclick = closeBench;
   $('play').onclick = () => { $('menu').hidden = true; document.body.classList.add('play'); running = true; };
-  $('hub').onclick = () => { location.href = '../hub/' + location.search.replace(/[?&](test|mute|touch)\b/g, ''); };
+  $('hub').onclick = $('hub2').onclick = () => { save(); const q = new URLSearchParams(location.search); for (const k of ['test', 'mute', 'touch', 'r', 'v']) q.delete(k); location.href = '../hub/' + (q.toString() ? '?' + q : ''); };   // 🛡️ і в меню, і під мінімапою під час гри
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => document.hidden && save());
   requestAnimationFrame(frame);
   if (TEST) (await import('./selftest.js')).run({ g, step, setG: (x) => { g = x; } });
