@@ -93,6 +93,20 @@ function ui() {
   for (const k of ['metal', 'bp', 'made']) if (g[k] !== hud[k]) { hud[k] = g[k]; $(k).innerHTML = pixelText(String(g[k]), 2); }
   $('b-use').hidden = !(TOUCH && Math.hypot(p.x, p.y) < BENCH_R);
 }
+// ---------- мінімапа вгорі справа: де твої роботи (слова користувача) ----------
+let miniT = 0;
+function mini(dt) {
+  if ((miniT -= dt) > 0) return; miniT = 0.2;
+  const c = $('mini'), x = c.getContext('2d'), N = c.width, k = N / (HALF[2] * 2), X = (v) => (v + HALF[2]) * k;
+  // біоми: що далі від центру, то зеленіше
+  for (const [b, col] of [[2, '#4f7a3e'], [1, '#7d8a5e'], [0, '#8a8f94']]) { const h = HALF[b]; x.fillStyle = col; x.fillRect(X(-h), X(-h), h * 2 * k, h * 2 * k); }
+  const dot = (o, col, r) => { x.fillStyle = col; x.fillRect(Math.round(X(o.x) - r / 2), Math.round(X(o.y) - r / 2), r, r); };
+  for (const q of g.piles) if (q.left > 0) dot(q, '#a8633f', 2);
+  for (const o of g.bots) dot(o, '#e0503a', 2);
+  dot({ x: 0, y: 4 }, '#ffd23a', 4);                                  // бандурина
+  for (const r of g.mine) { dot(r, '#2a2426', 5); dot(r, '#7fe3d6', 3); }   // твої роботи — найпомітніші
+  dot(g.p, '#2a2426', 6); dot(g.p, '#c77dff', 4);                     // ти
+}
 let toastT = 0; const toast = (t, col = '#fff') => { const e = $('toast'); e.innerHTML = pixelText(t, 2, col); e.classList.add('on'); toastT = 2; };
 
 // ---------- наші роботи під мишкою / пальцем: назва; натиснути — розібрати (половина ціни назад) ----------
@@ -162,7 +176,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
   if (running) { step(g, dt, input()); events(); if ((saveT -= dt) <= 0) { saveT = 3; save(); } }
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
-  draw(dt); ui(); requestAnimationFrame(frame);
+  draw(dt); ui(); mini(dt); requestAnimationFrame(frame);
 }
 
 async function start() {
