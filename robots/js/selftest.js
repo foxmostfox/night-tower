@@ -52,10 +52,10 @@ export async function run({ setG }) {
     const c0 = makeOwn({ name: 'Б', acc: [], prog: [{ f: 'collect' }] }, { x: 60, y: 0 }); G.mine.push(c0);
     G.items.push({ kind: 'metal', v: 2, x: 62, y: 0, vx: 0, vy: 0, age: 1, fly: false }); go(2); ok('без мішечка «зібрати» не працює', c0.bag === 0 && G.items.length === 1);
     G.mine.splice(G.mine.indexOf(c0), 1); G.items.length = 0; for (const q of G.piles) q.left = 0;
-    const c = makeOwn({ name: 'ЗБИРАЧ', acc: ['bag'], prog: [{ f: 'if', c: 'c_res', body: [{ f: 'go_res' }, { f: 'collect' }] }, { f: 'back' }] }, { x: 60, y: 0 }); G.mine.push(c);
+    const c = makeOwn({ name: 'ЗБИРАЧ', acc: ['bag'], prog: [{ f: 'if', c: 'c_res', body: [{ f: 'go_res' }, { f: 'collect' }] }, { f: 'until', c: 'c_band', body: [{ f: 'go_band' }] }] }, { x: 60, y: 0 }); G.mine.push(c);
     for (let i = 0; i < 3; i++) G.items.push({ kind: 'metal', v: 2, x: 66 + i, y: 4, vx: 0, vy: 0, age: 1, fly: false });
     const m0 = G.metal; go(2.5); ok('з мішечком збирає метал', c.bag === 6 && G.items.length === 0, c.bag);
-    go(12); ok('«повернутися» — несе метал до верстака', G.metal === m0 + 6 && c.bag === 0, G.metal - m0);
+    go(12); ok('«йти до бандурини» — метал з мішечка йде на склад', G.metal === m0 + 6 && c.bag === 0, G.metal - m0);
     // аура лікує, конус оглушає, самознищення
     const h = makeOwn({ name: 'ЛІКАР', acc: ['kit'], prog: [{ f: 'heal' }] }, { x: G.p.x + 3, y: G.p.y }); G.mine.push(h); c.hp = 50; c.x = G.p.x; c.y = G.p.y; c.prog = []; c.gen = makeOwn(c).gen;
     go(2.1); ok('лікувальна аура лікує поруч', c.hp >= 60, c.hp);
@@ -77,11 +77,22 @@ export async function run({ setG }) {
       go(1); const nb = G.mine.filter((x) => x.name === 'БУДІВЕЛЬНИК').length; ok('будівництво: робот збудував робота за 20 металу', nb === 2 && G.metal === 80 && G.made === m0 + 1, [nb, G.metal]); void n0;
       go(5); ok('будує не частіше, ніж раз на 10 с', G.metal >= 60, G.metal);
       for (const x of [...G.mine]) if (x.name === 'БУДІВЕЛЬНИК') G.mine.splice(G.mine.indexOf(x), 1); }
+    // «повернутися на початок» — код іде з першого блока, далі не доходить
+    { far(); const z = makeOwn({ name: 'КОЛО', acc: [], prog: [{ f: 'heal' }, { f: 'back' }, { f: 'boom' }] }, { x: -80, y: 60 }); G.mine.push(z); go(4);
+      ok('«повернутися на початок» запускає код спочатку', G.mine.includes(z)); G.mine.splice(G.mine.indexOf(z), 1); }
+    // будівництво за вибраним шаблоном
+    { far(); G.metal = 100; G.bp = 0; G.tpl[3] = { name: 'ДОКТОР', acc: [], prog: [{ f: 'heal' }] };
+      const bu = makeOwn({ name: 'Б2', acc: [], prog: [{ f: 'build', n: 3 }] }, { x: -40, y: 40 }); G.mine.push(bu); go(0.5);
+      const lk = G.mine.filter((x) => x.name === 'ДОКТОР'); ok('будівництво будує робота з вибраного шаблону', lk.length === 1 && lk[0].prog[0].f === 'heal' && G.metal === 80, [lk.length, G.metal]);
+      const b3 = makeOwn({ name: 'Б3', acc: [], prog: [{ f: 'build', n: 7 }] }, { x: -40, y: 60 }); G.mine.push(b3); const n1 = G.mine.length; go(0.5);
+      ok('з порожнього шаблону нічого не будує', G.mine.length === n1 && G.metal === 80);
+      for (const x of [...G.mine]) if (['ДОКТОР', 'Б2', 'Б3'].includes(x.name)) G.mine.splice(G.mine.indexOf(x), 1); G.tpl[3] = null; }
     // клік по своєму роботу — половина ціни назад
     const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + 10 && G.bp === bb + 1 && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
     // вороги б'ють і наших роботів
     far(); const v = makeOwn({ name: 'ЖЕРТВА', acc: [], prog: [] }, { x: 200, y: 0 }); G.mine.push(v); G.p.x = -100; G.p.y = -100;
     const e3 = { ...newGame().bots.find((o) => o.b === 1), x: 206, y: 0, cd: 0 }; G.bots.push(e3); go(3); ok('вороги б\'ють і наших роботів', v.hp < 100, v.hp);
+    { const m1 = G.made; v.hp = 1; go(3); ok('зламаний ворогом робот віднімається з лічильника', !G.mine.includes(v) && G.made === Math.max(0, m1 - 1), [m1, G.made]); }
     // збереження: шаблони й роботи на місці після перезапуску
     const sv = JSON.parse(JSON.stringify({ metal: 1, tpl: G.tpl, mine: G.mine.map((x) => ({ name: x.name, prog: x.prog, acc: x.acc, x: x.x, y: x.y, hp: x.hp, bag: x.bag })) }));
     const G2 = newGame(sv); ok('шаблони й роботи зберігаються', G2.tpl[0]?.name === 'БІЄЦЬ' && G2.mine.length === G.mine.length && G2.mine.every((x) => x.gen));

@@ -146,6 +146,7 @@ function events() {
     else if (e.t === 'rtake') pop('+' + e.n, e.x, e.y - 6, '#c9e2dd');
     else if (e.t === 'rbuilt') { pop('НОВИЙ РОБОТ!', e.x, e.y - 6, '#a6f08a'); }
     else if (e.t === 'rpoor') pop('МАЛО МЕТАЛУ', e.x, e.y - 6, '#ff7a64');
+    else if (e.t === 'rnotpl') pop('ШАБЛОН ПОРОЖНІЙ', e.x, e.y - 6, '#ff7a64');
     else if (e.t === 'far') toast('ВЕРСТАК ДАЛЕКО - ЙДИ ЗА СТРІЛКОЮ');
     else if (e.t === 'dead') toast('ТЕБЕ ЗЛАМАЛИ! ТИ БІЛЯ ВЕРСТАКА', '#ff7a64');
   }

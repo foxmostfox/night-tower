@@ -41,7 +41,7 @@ export const FN = {
   go_enemy: { t: 'ЙТИ ДО ВОРОГА' },
   go_band: { t: 'ЙТИ ДО БАНДУРИНИ' },
   attack: { t: 'АТАКА' },
-  back: { t: 'ПОВЕРНУТИСЯ' },
+  back: { t: 'ЗНОВУ З ПОЧАТКУ' },   // почати код спочатку (за описом користувача: «Restarts robot's program»)
   boom: { t: 'САМОЗНИЩЕННЯ' },
   build: { t: 'БУДІВНИЦТВО' },
   collect: { t: 'ЗІБРАТИ', need: 'bag' },
@@ -198,14 +198,15 @@ export function scrap(g, r) {
   const c = priceOf(r.acc), back = { metal: Math.floor(c.metal / 2) + r.bag, bp: Math.floor(c.bp / 2) + r.bagBp };
   g.metal += back.metal; g.bp += back.bp; lose(g, r, 'scrap', back); return back;
 }
-function lose(g, r, why, extra = {}) { const i = g.mine.indexOf(r); if (i < 0) return; g.mine.splice(i, 1); say(g, why, { x: r.x, y: r.y, name: r.name, ...extra }); }
+// лічильник роботів зменшується, коли робота більше нема (слова користувача: «віднімаються коли їх вбили»)
+function lose(g, r, why, extra = {}) { const i = g.mine.indexOf(r); if (i < 0) return; g.mine.splice(i, 1); g.made = Math.max(0, g.made - 1); say(g, why, { x: r.x, y: r.y, name: r.name, ...extra }); }
 
 // виконання коду: рядок за рядком, по колу; ЯКЩО — заходить усередину, коли умова є; ПОКИ НЕ — повторює, доки умови нема
 function* run(r, body) {
   for (const n of body) {
     if (n.f === 'if') { if (r.check(n.c)) yield* run(r, n.body); }
     else if (n.f === 'until') { while (!r.check(n.c)) { const a = r.acts; yield* run(r, n.body); if (r.acts === a) yield 'idle'; } }
-    else { r.acts++; yield n.f; }
+    else { r.acts++; yield n; }
   }
 }
 function* life(r) { for (;;) { const a = r.acts; yield* run(r, r.prog); if (r.acts === a) yield 'idle'; } }
@@ -226,22 +227,22 @@ function own(g, r, dt) {
   r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
   r.check = (c) => !!c && !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
   r.bcd = Math.max(0, (r.bcd || 0) - dt);
-  if (Math.hypot(r.x, r.y - 4) < 12) unload(g, r);   // біля верстака мішечок вивантажується сам
+  if (Math.hypot(r.x, r.y - 4) < NEAR + 6) unload(g, r);   // «бандурина поруч» — мішечок вивантажується сам
   if (r.busy <= 0) start(g, r);
   if (!g.mine.includes(r)) return;
   r.busy -= dt;
-  // ходьба: «йти до …» — 1 секунда (слова користувача); «повернутися» — до верстака
-  if (r.act?.startsWith('go_') || r.act === 'back') {
-    const t = r.act === 'back' ? { x: 0, y: 8 } : look(g, r, r.act.slice(3), 200);
-    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = r.act === 'back' ? 2 : t.bench ? 9 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } else if (r.act === 'back') { unload(g, r); r.busy = 0; } }
-    else if (r.act !== 'back') r.busy = Math.min(r.busy, 0.25);
+  // ходьба: «йти до …» — 1 секунда (слова користувача)
+  if (r.act?.startsWith('go_')) {
+    const t = look(g, r, r.act.slice(3), 200);
+    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = t.bench ? 9 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } }
+    else r.busy = Math.min(r.busy, 0.25);
   }
 }
 function unload(g, r) { if (r.bag || r.bagBp) { g.metal += r.bag; g.bp += r.bagBp; say(g, 'unload', { x: r.x, y: r.y, v: r.bag, bp: r.bagBp }); r.bag = r.bagBp = 0; } }
 function start(g, r) {
-  const f = r.gen.next().value, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
+  const v = r.gen.next().value, node = typeof v === 'object' ? v : null, f = node ? node.f : v, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
   if (fn?.need && !r.acc.includes(fn.need)) { r.busy = 0.25; return; }   // нема потрібного аксесуара — швидко далі
-  if (f === 'back') r.busy = 40;
+  if (f === 'back') { r.gen = life(r); r.busy = 0.1; }   // код іде з першого блока
   else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = r.acc.includes('sword') ? 12 : 4; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {
     let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= BAG) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
@@ -251,11 +252,13 @@ function start(g, r) {
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
   else if (f === 'heal') { let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + 5); n++; } say(g, 'aura', { x: r.x, y: r.y, n }); }
   else if (f === 'build') {
-    // будує нового робота — такого самого, як він сам; платить метал і креслення зі складу гравця
+    // будує робота за вибраним шаблоном (1–10) або такого самого, як він сам; платить метал і креслення зі складу гравця
+    const t = node?.n != null ? g.tpl[node.n] : r;
+    if (!t) { r.busy = 0.25; r.bcd = 2; say(g, 'rnotpl', { x: r.x, y: r.y }); return; }
     if (r.bcd > 0 || g.mine.length >= MAX_OWN) { r.busy = 0.25; return; }
-    const c = priceOf(r.acc); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
+    const c = priceOf(t.acc); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
     g.metal -= c.metal; g.bp -= c.bp; g.made++; r.bcd = BUILD_CD; r.swing = 0.25;
-    const n = makeOwn({ name: r.name, prog: r.prog, acc: r.acc }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
+    const n = makeOwn({ name: t.name, prog: t.prog, acc: t.acc }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
   }
   else if (f === 'boom') { for (const o of [...g.bots]) if (Math.hypot(o.x - r.x, o.y - r.y) < 14) { o.hp -= 60; o.hurt = 0.2; if (o.hp <= 0) kill(g, o); } lose(g, r, 'boom'); }
 }

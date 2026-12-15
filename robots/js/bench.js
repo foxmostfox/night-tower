@@ -75,7 +75,7 @@ function left() {
 // колір і іконки кожного блока (кольори — як у Scratch)
 const LOOK = {
   go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_band: ['#4c97ff', 'go', 'bench'],
-  back: ['#4c97ff', 'home'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
+  back: ['#ffab19', 'flag'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
   c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
   if: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
 };
@@ -116,6 +116,12 @@ function block(n, body) {
     b.append(inner, el('div', 'bar bot'));
     top.onclick = () => { if (drag?.moved) return; target = target === n ? null : n; code(); };
   } else face(n.f, b);
+  if (n.f === 'build') {
+    // кого будувати: СЕБЕ або шаблон 1–10; натиснути — наступний
+    const pick = el('span', 'cslot pick', T(n.n == null ? 'СЕБЕ' : `${n.n + 1}: ${g.tpl[n.n]?.name ?? 'ПОРОЖНЬО'}`, 2));
+    pick.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); keep(); n.n = n.n == null ? 0 : n.n >= 9 ? null : n.n + 1; code(); };
+    b.append(pick);
+  }
   grab(b, { node: n, body });
   return b;
 }
@@ -238,8 +244,8 @@ function fns() {
     if (noNeed(id)) b.append(img(A.icons[f.need], 1));
     grab(b, { fn: id }); box.append(b);
   };
-  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('until');
+  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('until'); put('back');
   head('УМОВИ', '#5cb1d6'); for (const id of ['c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
-  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_res', 'go_pile', 'go_obj', 'go_band', 'back']) put(id);
+  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
   head('ДІЇ', '#ff6680'); for (const id of ['attack', 'collect', 'heal', 'stun', 'build', 'boom']) put(id);
 }
