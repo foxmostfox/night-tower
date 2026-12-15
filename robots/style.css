@@ -180,7 +180,7 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   #bench.coding .frame { grid-template-columns: minmax(0, 1fr) minmax(200px, 30%); }
-  #bench:not(.coding) #left { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pic name" "pic accs" "pic price" "pic build" "pic code"; align-content: center; justify-items: center; }
+  #bench:not(.coding) #left { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pic name" "pic accs" "pic mods" "pic code" "pic price" "pic build"; align-content: center; justify-items: center; }
   #bench:not(.coding) #rname { grid-area: name; } #bench:not(.coding) #rpic { grid-area: pic; width: 100% !important; height: 100%; }
   #bench:not(.coding) #accs { grid-area: accs; } #bench:not(.coding) #price { grid-area: price; } #bench:not(.coding) #b-build { grid-area: build; } #bench:not(.coding) #b-code { grid-area: code; }
 }
@@ -200,3 +200,13 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
 .lock { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 2px 5px; background: #2a2426; border-radius: 4px; filter: none; }
 .lock .pic { height: 16px; width: auto; }
 .bpline { padding-top: 0; }
+/* МОДУЛІ: ряд слотів (ціна в залізі, кожен удвічі дорожчий) і ряд модулів, які можна покласти */
+#mods { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mrow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; }
+.mslot { display: inline-flex; align-items: center; gap: 2px; min-width: 34px; height: 30px; justify-content: center; padding: 0 4px; border: 2px dashed #8e6f68; border-radius: 4px; }
+.mslot .pic { height: 12px; width: auto; }
+button.mslot.on .pic { height: 18px; }
+button.mslot.on { border: 2px solid #59c059; background: #2f4a2c !important; padding: 0 4px !important; }
+.mpick { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px !important; background: #4c7fc9 !important; }
+@media (max-aspect-ratio: 1/1) { .mslot { height: 26px; min-width: 30px; } .mpick { padding: 3px 4px !important; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { #bench:not(.coding) #mods { grid-area: mods; gap: 2px; } .mslot { height: 22px; } .mpick { padding: 2px 4px !important; } }
