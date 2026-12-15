@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES } from './game.js';
+import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -43,8 +43,13 @@ export async function run({ setG }) {
     ok('у новій грі 10 порожніх шаблонів', G.tpl.length === 10 && G.tpl.every((t) => t === null));
     G.tpl[0] = { name: 'БІЄЦЬ', acc: ['sword', 'hat'], prog: [{ f: 'until', c: 'c_enemy', body: [{ f: 'go_enemy' }] }, { f: 'if', c: 'c_enemy', body: [{ f: 'attack' }] }] };
     G.metal = 5; ok('без металу робота не створити', build(G, 0) === 'poor' && G.mine.length === 0);
-    G.metal = 50; G.bp = 1; ok('без креслень на аксесуари теж ні', build(G, 0) === 'poor');
-    G.bp = 5; const r = build(G, 0); ok('створено: 20 металу і по кресленню за аксесуар', r && G.metal === 50 - COST_METAL && G.bp === 3 && G.made === 1, [G.metal, G.bp, G.made]);
+    G.metal = 29; G.bp = 0; ok('меч і шапка — ще по 5 металу (усього 30)', build(G, 0) === 'poor');
+    G.metal = 50; G.bp = 5; const r = build(G, 0); ok('робот — лише за залізо: 30 металу, схеми не витрачаються', r && G.metal === 20 && G.bp === 5 && G.made === 1, [G.metal, G.bp, G.made]);
+    // схеми відкривають блоки коду
+    ok('на початку «будівництво» закрите, «атака» відкрита', !isOpen(G, 'build') && isOpen(G, 'attack'));
+    G.bp = 2; ok('мало схем — не відкрити', unlock(G, 'build') === 'poor' && G.bp === 2);
+    G.bp = 5; ok('відкрити «будівництво» за 3 схеми', unlock(G, 'build') === 'ok' && isOpen(G, 'build') && G.bp === 5 - UNLOCK.build, G.bp);
+    ok('відкриті блоки зберігаються', newGame(JSON.parse(JSON.stringify({ open: G.open }))).open.includes('build'));
     ok('шапка дає +80 ХП', r.max === 180);
     far(); const e = { ...newGame().bots.find((o) => o.b === 0), x: r.x + 40, y: r.y, hp: 100 }; G.bots.push(e); e.cd = 99;
     go(3); ok('код «поки не ворог поруч — йти до ворога» веде до ворога', Math.hypot(e.x - r.x, e.y - r.y) < 13, Math.round(Math.hypot(e.x - r.x, e.y - r.y)));
@@ -99,7 +104,7 @@ export async function run({ setG }) {
       ok('з порожнього шаблону нічого не будує', !G.mine.some((x) => x !== b3 && Math.hypot(x.x - b3.x, x.y - b3.y) < 12) && b3.bcd > 0); void n1;
       for (const x of [...G.mine]) if (['ДОКТОР', 'Б2', 'Б3'].includes(x.name)) G.mine.splice(G.mine.indexOf(x), 1); G.tpl[3] = null; }
     // клік по своєму роботу — половина ціни назад
-    const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + 10 && G.bp === bb + 1 && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
+    const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + 15 + r.bag && G.bp === bb + r.bagBp && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
     // вороги б'ють і наших роботів
     far(); const v = makeOwn({ name: 'ЖЕРТВА', acc: [], prog: [] }, { x: 200, y: 0 }); G.mine.push(v); G.p.x = -100; G.p.y = -100;
     const e3 = { ...newGame().bots.find((o) => o.b === 1), x: 206, y: 0, cd: 0 }; G.bots.push(e3); go(3); ok('вороги б\'ють і наших роботів', v.hp < 100, v.hp);

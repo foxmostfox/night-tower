@@ -343,6 +343,7 @@ export const blockIcons = {
   enemy: sprite(['....k.....', '..kkkkkk..', '.kaaaaaak.', '.kakkkkak.', '.kakrrkak.', '.kakkkkak.', '.kaaaaaak.', '..kkkkkk..', '..kk..kk..', '.kkk..kkk.'], { k: K, a: '#a8633f', r: '#ff5a3a' }),
   bench: sprite(['..kk..kk..', '.kmmk.kyk.', '..kk...k..', 'kkkkkkkkkk', 'kttttttttk', 'kkkkkkkkkk', '.kb....kb.', '.kb....kb.', '.kb....kb.', '.kk....kk.'], { k: K, m: '#9aa2aa', y: '#e0b84e', t: '#c59a74', b: '#7a5442' }),
   obj: sprite(['kkkkkkkkkk', 'kbttttttbk', 'ktbttttbtk', 'kttbttbttk', 'ktttbbtttk', 'ktttbbtttk', 'kttbttbttk', 'ktbttttbtk', 'kbttttttbk', 'kkkkkkkkkk'], { k: K, t: '#c59a74', b: '#8e6448' }),
+  lock: sprite(['...kkkk...', '..kwwwwk..', '.kwk..kwk.', '.kwk..kwk.', 'kkkkkkkkkk', 'kyyyyyyyyk', 'kyyykkyyyk', 'kyyykkyyyk', 'kyyyyyyyyk', 'kkkkkkkkkk'], { k: K, w: '#d8dce0', y: '#e0b84e' }),
   own: sprite(['....kk....', '....kk....', '..kkkkkk..', '.kppppppk.', 'kppppkkkpk', 'kpppkttkk.', 'kpppkttk..', '.kpppkkpk.', '..kkkkkk..', '..kk..kk..'], { k: K, p: '#b9a7a6', t: '#7fd3c6' }),
   home: sprite(['....kk....', '...kwwk...', '..kwwwwk..', '.kwwwwwwk.', 'kkwwwwwwkk', '.kwwkkwwk.', '.kwwkkwwk.', '.kwwkkwwk.', '.kkkkkkkk.', '..........'], { k: K, w: '#ffffff' }),
   boom: sprite(['....k.....', '.k..ky..k.', '..kkyyykk.', '.kyyooyyk.', 'kkyorroyk.', '.kyorroykk', '.kyyooyyk.', '.kkyyykk..', '.k..yk..k.', '.....k....'], { k: K, y: '#ffe08a', o: '#ffab19', r: '#e0503a' }),

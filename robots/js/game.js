@@ -24,7 +24,11 @@ export const COST_METAL = 20;                 // робот коштує 20 ме
 export const ACC_NAME = { sword: 'МЕЧ', kit: 'АПТЕЧКА', bag: 'МІШЕЧОК', hat: 'ШАПКА', cone: 'КОНУС' };
 export const ACC_HELP = { sword: 'АТАКА Б\'Є НА 12 ЗАМІСТЬ 4', kit: 'ЛІКУЄ ПО 15 ЗАМІСТЬ 5', bag: 'МОЖНА ЗБИРАТИ МЕТАЛ', hat: '+80 ХП', cone: 'МОЖНА ОГЛУШАТИ' };
 export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20, BUILD_CD = 10, MAX_OWN = 20;   // будівництво — раз на 10 с (слова користувача), не більше 20 наших роботів
-export const priceOf = (acc) => ({ metal: COST_METAL, bp: acc.length });   // кожен аксесуар — 1 креслення
+export const priceOf = (acc) => ({ metal: COST_METAL + 5 * acc.length, bp: 0 });   // робот — лише за залізо (слова користувача): 20 + 5 за кожен аксесуар
+// схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
+export const UNLOCK = { not: 2, ifelse: 2, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
+export const isOpen = (g, id) => !UNLOCK[id] || g.open.includes(id);
+export function unlock(g, id) { if (isOpen(g, id)) return 'open'; if (g.bp < UNLOCK[id]) return 'poor'; g.bp -= UNLOCK[id]; g.open.push(id); return 'ok'; }
 // функції коду (список користувача). need — без якого аксесуара не працює
 export const FN = {
   c_res: { t: 'РЕСУРС ПОРУЧ', cond: true },
@@ -81,7 +85,8 @@ export function newGame(save = null) {
     t: 0, p: { x: 0, y: 24, hp: 100, max: 100, cd: 0, face: 1, walk: 0, hurt: 0, moving: false },
     metal: save?.metal ?? 0, bp: save?.bp ?? 0, made: save?.made ?? 0, kills: save?.kills ?? 0,
     bots: [], items: [], piles: [], wait: [], events: [], mine: [],
-    tpl: Array.from({ length: 10 }, (_, i) => save?.tpl?.[i] ?? null),   // 10 шаблонів, у новій грі порожні (слова користувача)
+    tpl: Array.from({ length: 10 }, (_, i) => save?.tpl?.[i] ?? null),
+    open: [...(save?.open ?? [])],   // відкриті за схеми блоки   // 10 шаблонів, у новій грі порожні (слова користувача)
   };
   for (let b = 0; b < 3; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));

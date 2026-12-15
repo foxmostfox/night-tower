@@ -1,7 +1,7 @@
 // Меню верстака (за ескізом користувача): зверху 10 шаблонів, ліворуч назва й картинка робота з аксесуарами,
 // посередині код, праворуч список функцій, який можна сховати стрілкою.
 import * as A from './art.js';
-import { FN, ACC_NAME, ACC_HELP, MAX_LINES, priceOf, lines, build } from './game.js';
+import { FN, ACC_NAME, ACC_HELP, MAX_LINES, priceOf, lines, build, UNLOCK, isOpen as blockOpen, unlock } from './game.js';
 import { pixelText } from './font.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +66,7 @@ function left() {
   bb.onclick = () => {
     if (!lines(tpl().prog)) { say('СПЕРШУ ДАЙ РОБОТУ КОД', '#ff7a64'); return; }
     keep(); const r = build(g, cur);
-    if (r === 'poor') say(!okM ? `ТРЕБА ${c.metal} МЕТАЛУ` : `ТРЕБА ${c.bp} КРЕСЛЕНЬ`, '#ff7a64');
+    if (r === 'poor') say(`ТРЕБА ${c.metal} МЕТАЛУ`, '#ff7a64');
     else if (r && r !== 'empty') { say(`${r.name} ГОТОВИЙ!`, '#a6f08a'); render(); }
   };
 }
@@ -157,6 +157,11 @@ function add(node) {
 }
 function tapFn(id) {
   const f = FN[id];
+  if (!blockOpen(g, id)) {   // закритий блок: натиснути — відкрити за схеми
+    const r = unlock(g, id);
+    if (r === 'poor') say(`ТРЕБА СХЕМ: ${UNLOCK[id]} - Є ${g.bp}`, '#ff7a64'); else { say(`ВІДКРИТО НОВИЙ БЛОК: ${f.t}`, '#a6f08a'); render(); }
+    return;
+  }
   if (f.cond) {   // умова: у порожнє віконце виділеної обгортки, інакше — нове ЯКЩО з нею
     if (target && !target.c) { keep(); target.c = mkCond(id); if (id === 'not') target = target.c; render(); return; }
     const n = { f: 'if', c: mkCond(id), body: [] }; add(n); if (id === 'not') { target = n.c; render(); } return;
@@ -221,6 +226,7 @@ function finish(x, y) {
   if (p.fn) {   // новий блок зі списку
     const f = FN[p.fn];
     if (!t) return;
+    if (!blockOpen(g, p.fn)) { say('БЛОК ЗАКРИТИЙ - НАТИСНИ НА НЬОГО', '#ff7a64'); return; }
     if (f.cond) { if (t.slot) t.slot._node.c = mkCond(p.fn); else ins(t, { f: 'if', c: mkCond(p.fn), body: [] }); }
     else if (noNeed(p.fn)) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
     else if (lines(tpl().prog) + 1 > MAX_LINES) { say(`НЕ БІЛЬШЕ ${MAX_LINES} БЛОКІВ`, '#ff7a64'); return; }
@@ -263,8 +269,11 @@ function fns() {
     else if (f.box) { const top = el('div', 'bar'); top.append(ico(LOOK[id][1])); top.insertAdjacentHTML('beforeend', T(f.t, 2)); top.append(el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); b.append(top, el('div', 'inner mini')); if (f.two) { const mid = el('div', 'bar mid'); mid.innerHTML = T('ІНАКШЕ', 2); b.append(mid, el('div', 'inner mini')); } b.append(el('div', 'bar bot')); }
     else face(id, b);
     if (noNeed(id)) b.append(img(A.icons[f.need], 1));
+    if (!blockOpen(g, id)) { b.classList.add('locked'); const l = el('span', 'lock'); l.append(ico('lock'), img(A.blueprint, 2)); l.insertAdjacentHTML('beforeend', T(String(UNLOCK[id]), 2)); b.append(l); }
     grab(b, { fn: id }); box.append(b);
   };
+  // скільки схем є: ними відкриваються закриті блоки (із замочком)
+  const bl = el('div', 'fh bpline'); bl.append(img(A.blueprint, 2)); bl.insertAdjacentHTML('beforeend', T(`СХЕМ: ${g.bp}`, 2, '#cfe3ff')); box.append(bl);
   head('КЕРУВАННЯ', '#ffab19'); put('if'); put('ifelse'); put('until'); put('back');
   head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
   head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_bot', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
