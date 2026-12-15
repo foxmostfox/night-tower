@@ -29,7 +29,18 @@ export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20, BUILD_CD = 10, M
 const condN = (c) => !c ? 0 : typeof c === 'string' ? 1 : 1 + condN(c.c);
 export const blocks = (prog) => (prog || []).reduce((n, x) => n + 1 + condN(x.c) + blocks(x.body) + blocks(x.else), 0);
 // робот — лише за залізо (слова користувача): 20 + по 5 за кожен блок коду; аксесуари безкоштовні
-export const priceOf = (t) => ({ metal: COST_METAL + 5 * blocks(t.prog), bp: 0 });
+// МОДУЛІ покращують робота (слова користувача). Кожен наступний слот удвічі дорожчий: 8, 16, 32, 64 заліза
+export const MODS = {
+  heal: { t: 'ЛІКУВАННЯ', help: 'ЛІКУЄ НА 5 БІЛЬШЕ', ico: 'kit' },
+  run: { t: 'БІГ', help: 'ХОДИТЬ ШВИДШЕ', ico: 'go' },
+  collect: { t: 'ЗБИРАННЯ', help: 'НОСИТЬ НА 20 БІЛЬШЕ', ico: 'bag' },
+  attack: { t: 'АТАКА', help: 'Б\'Є НА 4 СИЛЬНІШЕ', ico: 'sword' },
+};
+export const MOD_SLOTS = 4, MOD_COST = 8;
+export const slotCost = (i) => MOD_COST * 2 ** i;   // ціна слота номер i (з нуля)
+const modsCost = (mods) => (mods || []).reduce((n, _, i) => n + slotCost(i), 0);
+const modN = (r, m) => (r.mods || []).filter((x) => x === m).length;   // скільки таких модулів у робота
+export const priceOf = (t) => ({ metal: COST_METAL + 5 * blocks(t.prog) + modsCost(t.mods), bp: 0 });
 // схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
 export const UNLOCK = { not: 2, ifelse: 2, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
 export const isOpen = (g, id) => !UNLOCK[id] || g.open.includes(id);
@@ -199,7 +210,7 @@ let ownId = 1;
 const BENCH = { x: 0, y: 4, bench: true };   // де стоїть верстак (бандурина)
 export function makeOwn(t, at = { x: 0, y: 10 }) {
   const acc = [...(t.acc || [])], max = OWN_HP;
-  const r = { id: ownId++, own: true, name: t.name || 'РОБОТ', prog: JSON.parse(JSON.stringify(t.prog || [])), acc, x: at.x, y: at.y, hp: Math.min(max, t.hp ?? max), max,
+  const r = { id: ownId++, own: true, name: t.name || 'РОБОТ', prog: JSON.parse(JSON.stringify(t.prog || [])), acc, mods: [...(t.mods || [])], x: at.x, y: at.y, hp: Math.min(max, t.hp ?? max), max,
     bag: t.bag ?? 0, bagBp: t.bagBp ?? 0, act: null, busy: 0, cd: 0, face: 1, hurt: 0, walk: 0, moving: false, swing: 0, acts: 0 };
   r.gen = life(r); return r;
 }
@@ -254,7 +265,7 @@ function own(g, r, dt) {
   // ходьба: «йти до …» — 1 секунда (слова користувача)
   if (r.act?.startsWith('go_')) {
     const t = look(g, r, r.act.slice(3), 200);
-    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = t.bench ? 9 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } }
+    if (t) { const ex = t.x - r.x, ey = t.y - r.y, e = Math.hypot(ex, ey), stop = t.bench ? 9 : 5; if (e > stop) { const k = Math.min(e - stop, 12 * (1 + 0.4 * modN(r, 'run')) * dt); r.x += ex / e * k; r.y += ey / e * k; r.walk += dt * 8; r.moving = true; if (Math.abs(ex) > 0.3) r.face = Math.sign(ex); } }
     else r.busy = Math.min(r.busy, 0.25);
   }
 }
@@ -262,15 +273,15 @@ function unload(g, r) { if (r.bag || r.bagBp) { g.metal += r.bag; g.bp += r.bagB
 function start(g, r) {
   const v = r.gen.next().value, node = typeof v === 'object' ? v : null, f = node ? node.f : v, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
   if (f === 'back') { r.gen = life(r); r.busy = 0.1; }   // код іде з першого блока
-  else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = 8; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
+  else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = 8 + 4 * modN(r, 'attack'); o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {
-    const cap = BAG;
+    const cap = BAG + 20 * modN(r, 'collect');
     let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= cap) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
     const q = !got && r.bag + r.bagBp < cap && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') r.bagBp++; else r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
     if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
-  else if (f === 'heal') { const hv = 10; let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
+  else if (f === 'heal') { const hv = 10 + 5 * modN(r, 'heal'); let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
   else if (f === 'build') {
     // будує робота за вибраним шаблоном (1–10) або такого самого, як він сам; платить метал і креслення зі складу гравця
     const t = node?.n != null ? g.tpl[node.n] : r;
@@ -278,7 +289,7 @@ function start(g, r) {
     if (r.bcd > 0 || g.mine.length >= MAX_OWN) { r.busy = 0.25; return; }
     const c = priceOf(t); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
     g.metal -= c.metal; g.bp -= c.bp; g.made++; r.bcd = BUILD_CD; r.swing = 0.25;
-    const n = makeOwn({ name: t.name, prog: t.prog, acc: t.acc }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
+    const n = makeOwn({ name: t.name, prog: t.prog, acc: t.acc, mods: t.mods }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
   }
   else if (f === 'boom') { for (const o of [...g.bots]) if (Math.hypot(o.x - r.x, o.y - r.y) < 14) { o.hp -= 60; o.hurt = 0.2; if (o.hp <= 0) kill(g, o); } lose(g, r, 'boom'); }
 }

@@ -1,7 +1,7 @@
 // Меню верстака (за ескізом користувача): зверху 10 шаблонів, ліворуч назва й картинка робота з аксесуарами,
 // посередині код, праворуч список функцій, який можна сховати стрілкою.
 import * as A from './art.js';
-import { FN, ACC_NAME, ACC_HELP, MAX_LINES, priceOf, lines, build, UNLOCK, isOpen as blockOpen, unlock } from './game.js';
+import { FN, ACC_NAME, ACC_HELP, MAX_LINES, MODS, MOD_SLOTS, slotCost, priceOf, lines, build, UNLOCK, isOpen as blockOpen, unlock } from './game.js';
 import { pixelText } from './font.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +21,7 @@ export function close() { $('bench').hidden = true; }
 export function back() { if (!coding) return false; coding = false; target = null; render(); return true; }
 
 // шаблон, який зараз на екрані (порожня клітинка — чернетка, що збережеться з першою зміною)
-const tpl = () => g.tpl[cur] ?? (draft ??= { name: `РОБОТ ${cur + 1}`, prog: [], acc: [] });
+const tpl = () => g.tpl[cur] ?? (draft ??= { name: `РОБОТ ${cur + 1}`, prog: [], acc: [], mods: [] });
 const keep = () => { if (!g.tpl[cur]) { g.tpl[cur] = tpl(); draft = null; } };
 
 function render() {
@@ -55,6 +55,19 @@ function left() {
     b.onclick = () => { keep(); const L = tpl().acc; if (on) L.splice(L.indexOf(a), 1); else L.push(a); say(on ? `${ACC_NAME[a]} ЗНЯТО` : `${ACC_NAME[a]}: ${ACC_HELP[a]}`, '#ffe08a'); render(); };
     box.append(b);
   }
+  // МОДУЛІ: слоти (кожен наступний удвічі дорожчий), натиснути на модуль — покласти в слот, на слот — вийняти
+  const mb = $('mods'); mb.innerHTML = '';
+  const ms = tpl().mods ??= [], row = el('div', 'mrow');
+  row.insertAdjacentHTML('beforeend', T('МОДУЛІ', 2, '#ffe08a'));
+  ms.forEach((m, i) => { const b = el('button', 'mslot on'); b.title = `${MODS[m].t}: ${MODS[m].help}`; b.append(ico(MODS[m].ico)); b.onclick = () => { keep(); ms.splice(i, 1); say(`${MODS[m].t} ВИЙНЯТО`, '#ffe08a'); render(); }; row.append(b); });
+  for (let i = ms.length; i < MOD_SLOTS; i++) { const b = el('span', 'mslot'); b.append(img(A.metal, 2)); b.insertAdjacentHTML('beforeend', T(String(slotCost(i)), 2, '#d8cfc8')); row.append(b); }
+  const pick = el('div', 'mrow');
+  for (const m in MODS) {
+    const b = el('button', 'mpick'); b.title = `${MODS[m].t}: ${MODS[m].help}`; b.append(ico(MODS[m].ico)); b.insertAdjacentHTML('beforeend', T(MODS[m].t, 2));
+    b.onclick = () => { if (ms.length >= MOD_SLOTS) { say('УСІ СЛОТИ ЗАЙНЯТІ', '#ff7a64'); return; } keep(); const i = ms.length; ms.push(m); say(`${MODS[m].t}: ${MODS[m].help}`, '#a6f08a'); render(); };
+    pick.append(b);
+  }
+  mb.append(row, pick);
   const c = priceOf(tpl()), okM = g.metal >= c.metal, okB = g.bp >= c.bp;
   $('price').innerHTML = '';
   $('price').append(img(A.metal, 3)); $('price').insertAdjacentHTML('beforeend', T(`${c.metal}`, 2, okM ? '#fff' : '#ff7a64'));

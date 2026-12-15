@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, unlock, isOpen, UNLOCK } from './game.js';
+import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -46,6 +46,17 @@ export async function run({ setG }) {
     ok('ціна: 20 + по 5 за блок (тут 6 блоків: поки, умова, йти, якщо, умова, атака) = 50', priceOf(G.tpl[0]).metal === 50, priceOf(G.tpl[0]).metal);
     ok('«НЕ» з умовою — це 2 блоки', priceOf({ prog: [{ f: 'if', c: { f: 'not', c: 'c_full' }, body: [] }] }).metal === 35);
     G.metal = 49; G.bp = 0; ok('49 металу — мало', build(G, 0) === 'poor');
+    // модулі: слоти 8, 16, 32, 64 заліза
+    ok('слоти модулів: 8, 16, 32, 64', [0, 1, 2, 3].map(slotCost).join() === '8,16,32,64');
+    ok('два модулі — ціна +8+16', priceOf({ prog: [], mods: ['heal', 'run'] }).metal === 20 + 24);
+    { const a = makeOwn({ name: 'А', acc: [], mods: ['attack', 'attack'], prog: [{ f: 'attack' }] }, { x: 300, y: -300 }), z = makeOwn({ name: 'Л', acc: [], mods: ['heal'], prog: [{ f: 'heal' }] }, { x: 300, y: -300 });
+      const e = { ...newGame().bots[0], x: 305, y: -300, hp: 100, cd: 99 }; const pt = makeOwn({ name: 'П', acc: [], prog: [] }, { x: 302, y: -300 }); pt.hp = 50;
+      const keep = G.mine.splice(0), kb = G.bots.splice(0); G.mine.push(a, z, pt); G.bots.push(e); step(G, 0.02, {});
+      ok('2 модулі атаки: б\'є на 16', e.hp === 84, e.hp); ok('модуль лікування: +15', pt.hp === 65, pt.hp);
+      const fast = makeOwn({ name: 'Ш', acc: [], mods: ['run'], prog: [{ f: 'go_player' }] }, { x: 300, y: -260 }), slow = makeOwn({ name: 'П2', acc: [], prog: [{ f: 'go_player' }] }, { x: 300, y: -260 });
+      G.mine.length = 0; G.bots.length = 0; G.mine.push(fast, slow); const px = G.p.x, py = G.p.y; G.p.x = 300; G.p.y = -200; step(G, 0.5, {}); step(G, 0.5, {});
+      ok('модуль бігу: ходить швидше', fast.y - (-260) > (slow.y - (-260)) * 1.3, [Math.round(fast.y), Math.round(slow.y)]);
+      G.p.x = px; G.p.y = py; G.mine.length = 0; G.mine.push(...keep); G.bots.length = 0; G.bots.push(...kb); }
     G.metal = 80; G.bp = 5; const r = build(G, 0); ok('робот — лише за залізо: 50 металу, схеми не витрачаються', r && G.metal === 30 && G.bp === 5 && G.made === 1, [G.metal, G.bp, G.made]);
     // схеми відкривають блоки коду
     ok('на початку «будівництво» закрите, «атака» відкрита', !isOpen(G, 'build') && isOpen(G, 'attack'));
