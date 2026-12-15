@@ -18,6 +18,7 @@
     if (tower && (tower.cleared?.length || tower.bestEndless)) s.tower = [Math.max(0, ...(tower.cleared || []).map(int)), int(tower.bestEndless)];
     const done = Object.entries(rhythm?.levels || {}).filter(([, l]) => l?.done); if (done.length) s.rhythm = Object.fromEntries(done.map(([id, l]) => [id, [Math.max(1, int(l.attempts)), Math.max(1, Math.round(l.bestTime || 1))]]));
     let earned = 0; for (const w of read('bf.worlds') || []) { if (w.test) continue; const m = /"earned":([\d.e+]+)/.exec(ls('bf.world.' + w.id) || ''); if (m) earned = Math.max(earned, int(m[1])); } if (earned) s.factory = earned;
+    const rb = read('rb_save_v1'); if (rb && rb.kills > 0) s.robots = [int(rb.kills), int(rb.metal)];   // «Залізні роботи»: зламано ворогів, потім метал
     return s;
   }
 
