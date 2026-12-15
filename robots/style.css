@@ -194,3 +194,9 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
 .hex .hex.not { height: 32px; }
 @media (max-aspect-ratio: 1/1) { .hex.not { height: 30px; } .hex .cslot, .hex .hex { height: 22px; } .hex .hex.not { height: 26px; } }
 .blk.c > .bar.mid { min-height: 30px; padding: 4px 12px 4px 10px; }
+/* закриті блоки: сірі, із замочком і ціною в схемах; натиснути — відкрити */
+.blk.pal.locked { filter: grayscale(.85) brightness(.8); }
+.blk.pal.locked:hover { filter: grayscale(.4); }
+.lock { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 2px 5px; background: #2a2426; border-radius: 4px; filter: none; }
+.lock .pic { height: 16px; width: auto; }
+.bpline { padding-top: 0; }
