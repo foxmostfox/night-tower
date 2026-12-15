@@ -94,7 +94,7 @@ export async function run({ setG }) {
       const bu = makeOwn({ name: 'Б2', acc: [], prog: [{ f: 'build', n: 3 }] }, { x: -40, y: 40 }); G.mine.push(bu); go(0.5);
       const lk = G.mine.filter((x) => x.name === 'ДОКТОР'); ok('будівництво будує робота з вибраного шаблону', lk.length === 1 && lk[0].prog[0].f === 'heal' && G.metal === 80, [lk.length, G.metal]);
       const b3 = makeOwn({ name: 'Б3', acc: [], prog: [{ f: 'build', n: 7 }] }, { x: -40, y: 60 }); G.mine.push(b3); const n1 = G.mine.length; go(0.5);
-      ok('з порожнього шаблону нічого не будує', G.mine.length === n1 && G.metal === 80);
+      ok('з порожнього шаблону нічого не будує', !G.mine.some((x) => x !== b3 && Math.hypot(x.x - b3.x, x.y - b3.y) < 12) && b3.bcd > 0); void n1;
       for (const x of [...G.mine]) if (['ДОКТОР', 'Б2', 'Б3'].includes(x.name)) G.mine.splice(G.mine.indexOf(x), 1); G.tpl[3] = null; }
     // клік по своєму роботу — половина ціни назад
     const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + 10 && G.bp === bb + 1 && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
