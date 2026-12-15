@@ -68,15 +68,16 @@ export async function run({ setG }) {
     go(3); ok('код «поки не ворог поруч — йти до ворога» веде до ворога', Math.hypot(e.x - r.x, e.y - r.y) < 13, Math.round(Math.hypot(e.x - r.x, e.y - r.y)));
     go(4); ok('а «якщо ворог поруч — атака» б\'є по 8 (меч лише для краси)', e.hp < 100 && (100 - e.hp) % 8 === 0, e.hp);
     go(8); ok('робот сам ламає ворога', !G.bots.includes(e) && G.kills >= 1);
-    // збирач: збирає і без мішечка, несе метал до верстака
+    // збирач: зібране одразу в інвентар, на базу носити не треба
     G.items.length = 0; far();
     const c0 = makeOwn({ name: 'Б', acc: [], prog: [{ f: 'collect' }] }, { x: 60, y: 0 }); G.mine.push(c0);
-    const it0 = { kind: 'metal', v: 2, x: 62, y: 0, vx: 0, vy: 0, age: 1, fly: false }; G.items.push(it0); go(2); ok('без мішечка «зібрати» теж працює', c0.bag >= 2 && !G.items.includes(it0), c0.bag);
+    const it0 = { kind: 'metal', v: 2, x: 62, y: 0, vx: 0, vy: 0, age: 1, fly: false }; const mA = G.metal; G.items.push(it0); go(2); ok('без мішечка «зібрати» теж працює', G.metal >= mA + 2 && !G.items.includes(it0), G.metal - mA);
     G.mine.splice(G.mine.indexOf(c0), 1); G.items.length = 0; for (const q of G.piles) q.left = 0;
     const c = makeOwn({ name: 'ЗБИРАЧ', acc: ['bag'], prog: [{ f: 'if', c: 'c_res', body: [{ f: 'go_res' }, { f: 'collect' }] }, { f: 'until', c: 'c_band', body: [{ f: 'go_band' }] }] }, { x: 60, y: 0 }); G.mine.push(c);
     for (let i = 0; i < 3; i++) G.items.push({ kind: 'metal', v: 2, x: 66 + i, y: 4, vx: 0, vy: 0, age: 1, fly: false });
-    const m0 = G.metal; go(2.5); ok('збирає метал', c.bag === 6 && G.items.length === 0, c.bag);
-    go(12); ok('«йти до бандурини» — метал з мішечка йде на склад', G.metal === m0 + 6 && c.bag === 0, G.metal - m0);
+    const m0 = G.metal; go(2.5); ok('зібраний метал одразу в інвентарі, далеко від верстака', G.metal === m0 + 6 && c.bag === 0 && G.items.length === 0 && Math.hypot(c.x, c.y) > 20, [G.metal - m0, Math.round(Math.hypot(c.x, c.y))]);
+    { const keep = G.mine.splice(0); const dig2 = (mods) => { const q = { x: 300, y: 300, left: 99, max: 99, bp: 0 }; G.piles.push(q); const r = makeOwn({ name: 'К', acc: [], mods, prog: [{ f: 'collect' }] }, { x: 301, y: 300 }); G.mine.length = 0; G.mine.push(r); go(4); G.piles.splice(G.piles.indexOf(q), 1); return 99 - q.left; };
+      const slow = dig2([]), fast = dig2(['collect', 'collect']); ok('модуль збирання: копає швидше', fast > slow * 1.6, [slow, fast]); G.mine.length = 0; G.mine.push(...keep); }
     // аура лікує, конус оглушає, самознищення
     const h = makeOwn({ name: 'ЛІКАР', acc: ['kit'], prog: [{ f: 'heal' }] }, { x: G.p.x + 3, y: G.p.y }); G.mine.push(h); c.hp = 50; c.x = G.p.x; c.y = G.p.y; c.prog = []; c.gen = makeOwn(c).gen;
     go(2.1); ok('лікувальна аура лікує поруч', c.hp >= 60, c.hp);

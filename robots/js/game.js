@@ -33,7 +33,7 @@ export const blocks = (prog) => (prog || []).reduce((n, x) => n + 1 + condN(x.c)
 export const MODS = {
   heal: { t: 'ЛІКУВАННЯ', help: 'ЛІКУЄ НА 5 БІЛЬШЕ', ico: 'kit' },
   run: { t: 'БІГ', help: 'ХОДИТЬ ШВИДШЕ', ico: 'go' },
-  collect: { t: 'ЗБИРАННЯ', help: 'НОСИТЬ НА 20 БІЛЬШЕ', ico: 'bag' },
+  collect: { t: 'ЗБИРАННЯ', help: 'ЗБИРАЄ ШВИДШЕ', ico: 'bag' },
   attack: { t: 'АТАКА', help: 'Б\'Є НА 4 СИЛЬНІШЕ', ico: 'sword' },
 };
 export const MOD_SLOTS = 4, MOD_COST = 8;
@@ -274,11 +274,10 @@ function start(g, r) {
   const v = r.gen.next().value, node = typeof v === 'object' ? v : null, f = node ? node.f : v, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
   if (f === 'back') { r.gen = life(r); r.busy = 0.1; }   // код іде з першого блока
   else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = 8 + 4 * modN(r, 'attack'); o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
-  else if (f === 'collect') {
-    const cap = BAG + 20 * modN(r, 'collect');
-    let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= cap) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
-    const q = !got && r.bag + r.bagBp < cap && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') r.bagBp++; else r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
-    if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
+  else if (f === 'collect') {   // зібране одразу йде тобі в інвентар (слова користувача), носити на базу не треба
+    let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') g.metal += it.v; else g.bp += it.v; g.items.splice(i, 1); got++; } }
+    const q = !got && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') g.bp++; else g.metal++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
+    if (!got) r.busy = 0.25; else { say(g, 'rtake', { x: r.x, y: r.y, n: got }); r.busy = 1 / (1 + 0.5 * modN(r, 'collect')); }   // модуль збирання — швидше
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
   else if (f === 'heal') { const hv = 10 + 5 * modN(r, 'heal'); let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
