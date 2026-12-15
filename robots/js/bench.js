@@ -9,19 +9,25 @@ const T = (t, k = 2, c = '#fff') => pixelText(t, k, c);
 const img = (c, k) => { const q = document.createElement('canvas'); q.width = c.width * k; q.height = c.height * k; const x = q.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, q.width, q.height); q.className = 'pic'; return q; };
 const tall = () => matchMedia('(max-aspect-ratio: 1/1), (max-height: 480px)').matches;   // телефон — дрібніше
 let g = null, cur = 0, draft = null, target = null, folded = false, hover = -1, say = () => {};
+let coding = false;   // true — код на весь екран (просив користувач), false — екран робота
 
 export function isOpen() { return !$('bench').hidden; }
 export function open(game, toast) {
-  g = game; say = toast; target = null;
+  g = game; say = toast; target = null; coding = false;
   $('bench').hidden = false; render();
 }
 export function close() { $('bench').hidden = true; }
+// з коду ✕ повертає до робота; true — повернулися, меню лишається відкритим
+export function back() { if (!coding) return false; coding = false; target = null; render(); return true; }
 
 // шаблон, який зараз на екрані (порожня клітинка — чернетка, що збережеться з першою зміною)
 const tpl = () => g.tpl[cur] ?? (draft ??= { name: `РОБОТ ${cur + 1}`, prog: [], acc: [] });
 const keep = () => { if (!g.tpl[cur]) { g.tpl[cur] = tpl(); draft = null; } };
 
-function render() { slots(); left(); code(); fns(); $('bench').classList.toggle('folded', folded); }
+function render() {
+  slots(); left(); code(); fns(); $('bench').classList.toggle('folded', folded); $('bench').classList.toggle('coding', coding);
+  $('b-close').innerHTML = T(coding ? '<' : 'Х', 3); $('b-close').setAttribute('aria-label', coding ? 'Назад до робота' : 'Закрити');
+}
 
 function slots() {
   const box = $('slots'); box.innerHTML = '';
@@ -39,7 +45,7 @@ function left() {
   // назва робота, на який наводишся (слова користувача); натиснути — перейменувати
   $('rname').innerHTML = T(t.name, 3, '#ffe08a');
   $('rname').onclick = () => { if (hover >= 0) return; const n = prompt('Назва робота', tpl().name); if (n == null) return; const clean = n.toUpperCase().replace(/[^А-ЯҐЄІЇ0-9 '!?-]/g, '').trim().slice(0, 14); if (clean) { keep(); tpl().name = clean; render(); } };
-  const pic = $('rpic'); pic.innerHTML = ''; pic.append(img(A.robotPic(t.acc).img, tall() ? 3 : innerWidth > 700 && innerHeight > 500 ? 6 : 4));
+  const pic = $('rpic'); pic.innerHTML = ''; pic.append(img(A.robotPic(t.acc).img, innerWidth > 700 && innerHeight > 500 ? 8 : 5));
   if (hover >= 0) return;
   // аксесуари: ✓ / ✗ біля кожного (як на картинці користувача)
   const box = $('accs'); box.innerHTML = '';
@@ -53,6 +59,9 @@ function left() {
   $('price').innerHTML = '';
   $('price').append(img(A.metal, 3)); $('price').insertAdjacentHTML('beforeend', T(`${c.metal}`, 2, okM ? '#fff' : '#ff7a64'));
   if (c.bp) { $('price').append(img(A.blueprint, 2)); $('price').insertAdjacentHTML('beforeend', T(`${c.bp}`, 2, okB ? '#fff' : '#ff7a64')); }
+  const has = lines(tpl().prog) > 0, bc = $('b-code');
+  bc.innerHTML = T(has ? 'ЗМІНИТИ КОД' : 'СТВОРИТИ КОД', 2); bc.classList.toggle('fresh', !has);
+  bc.onclick = () => { keep(); coding = true; folded = false; target = null; render(); if (!has) say(matchMedia('(max-aspect-ratio: 1/1)').matches ? 'ПЕРЕТЯГУЙ БЛОКИ ЗНИЗУ СЮДИ' : 'ПЕРЕТЯГУЙ БЛОКИ СПРАВА СЮДИ', '#ffe08a'); };
   const bb = $('b-build'); bb.innerHTML = T('СТВОРИТИ РОБОТА', 2); bb.classList.toggle('poor', !(okM && okB));
   bb.onclick = () => {
     if (!lines(tpl().prog)) { say('СПЕРШУ ДАЙ РОБОТУ КОД', '#ff7a64'); return; }
@@ -80,11 +89,7 @@ const noNeed = (id) => FN[id].need && !tpl().acc.includes(FN[id].need);
 const where = new Map();   // масив рядків коду → його елемент на екрані (куди кидати блоки)
 function code() {
   const box = $('code'); box.innerHTML = ''; where.clear();
-  if (!g.tpl[cur] && !tpl().prog.length) {
-    // ще нічого — велика кнопка «Створити код» (слова користувача)
-    const b = el('button', 'big make', T('СТВОРИТИ КОД', 3));
-    b.onclick = () => { keep(); folded = false; render(); say(matchMedia('(max-aspect-ratio: 1/1)').matches ? 'ПЕРЕТЯГУЙ БЛОКИ ЗНИЗУ СЮДИ' : 'ПЕРЕТЯГУЙ БЛОКИ СПРАВА СЮДИ', '#ffe08a'); }; box.append(b); return;
-  }
+  box.append(el('div', 'cname', T(`КОД: ${tpl().name}`, 2, '#ffe08a')));   // чий це код
   const script = el('div', 'script');
   const hat = el('div', 'blk hat'); hat.style.setProperty('--c', '#ffbf00'); hat.append(ico('flag')); hat.insertAdjacentHTML('beforeend', T('КОЛИ РОБОТА СТВОРЕНО', 2)); script.append(hat);
   script.append(stack(tpl().prog));

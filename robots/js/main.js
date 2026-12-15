@@ -153,7 +153,7 @@ function events() {
 }
 
 function openBench() { running = false; keys.clear(); Bench.open(g, toast); }
-function closeBench() { Bench.close(); running = true; save(); }
+function closeBench() { if (Bench.back()) return; Bench.close(); running = true; save(); }
 
 let last = 0;
 function frame(t) {
