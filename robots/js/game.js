@@ -25,7 +25,11 @@ export const ACC_NAME = { sword: 'МЕЧ', kit: 'АПТЕЧКА', bag: 'МІШЕ
 // аксесуари — лише для краси (слова користувача): робот усе вміє і без них
 export const ACC_HELP = { sword: 'ДЛЯ КРАСИ', kit: 'ДЛЯ КРАСИ', bag: 'ДЛЯ КРАСИ', hat: 'ДЛЯ КРАСИ', cone: 'ДЛЯ КРАСИ' };
 export const OWN_HP = 100, NEAR = 12, MAX_LINES = 30, BAG = 20, BUILD_CD = 10, MAX_OWN = 20;   // будівництво — раз на 10 с (слова користувача), не більше 20 наших роботів
-export const priceOf = (acc) => ({ metal: COST_METAL, bp: 0 });   // робот — лише за залізо (слова користувача), аксесуари безкоштовні
+// скільки блоків у коді: команди, умови в ромбиках і «НЕ» — кожен рахується
+const condN = (c) => !c ? 0 : typeof c === 'string' ? 1 : 1 + condN(c.c);
+export const blocks = (prog) => (prog || []).reduce((n, x) => n + 1 + condN(x.c) + blocks(x.body) + blocks(x.else), 0);
+// робот — лише за залізо (слова користувача): 20 + по 5 за кожен блок коду; аксесуари безкоштовні
+export const priceOf = (t) => ({ metal: COST_METAL + 5 * blocks(t.prog), bp: 0 });
 // схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
 export const UNLOCK = { not: 2, ifelse: 2, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
 export const isOpen = (g, id) => !UNLOCK[id] || g.open.includes(id);
@@ -35,6 +39,7 @@ export const FN = {
   c_res: { t: 'РЕСУРС ПОРУЧ', cond: true },
   c_obj: { t: "ОБ'ЄКТ ПОРУЧ", cond: true },
   c_band: { t: 'БАНДУРИНА ПОРУЧ', cond: true },
+  c_full: { t: 'ВСЕ ХП', cond: true },   // у робота повне здоров'я (разом з «НЕ»: якщо не все ХП)
   c_player: { t: 'ГРАВЕЦЬ ПОРУЧ', cond: true },
   c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
   not: { t: 'НЕ', cond: true },   // «НЕ [умова]» — усередину вставляється інша умова (просив користувач)
@@ -201,13 +206,13 @@ export function makeOwn(t, at = { x: 0, y: 10 }) {
 // створити робота з шаблону: метал і креслення списуються
 export function build(g, i) {
   const t = g.tpl[i]; if (!t) return 'empty';
-  const c = priceOf(t.acc); if (g.metal < c.metal || g.bp < c.bp) return 'poor';
+  const c = priceOf(t); if (g.metal < c.metal || g.bp < c.bp) return 'poor';
   g.metal -= c.metal; g.bp -= c.bp; g.made++;
   const a = Math.random() * Math.PI * 2, r = makeOwn(t, { x: Math.cos(a) * 9, y: 6 + Math.abs(Math.sin(a)) * 6 }); g.mine.push(r); say(g, 'built', { name: r.name }); return r;
 }
 // клік по своєму роботу — розібрати й отримати половину ціни (слова користувача)
 export function scrap(g, r) {
-  const c = priceOf(r.acc), back = { metal: Math.floor(c.metal / 2) + r.bag, bp: Math.floor(c.bp / 2) + r.bagBp };
+  const c = priceOf(r), back = { metal: Math.floor(c.metal / 2) + r.bag, bp: Math.floor(c.bp / 2) + r.bagBp };
   g.metal += back.metal; g.bp += back.bp; lose(g, r, 'scrap', back); return back;
 }
 // лічильник роботів зменшується, коли робота більше нема (слова користувача: «віднімаються коли їх вбили»)
@@ -240,7 +245,7 @@ const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1 };
 function own(g, r, dt) {
   r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
   // умова: назва (c_enemy…) або { f: 'not', c: умова всередині }; порожнє «НЕ» — як у Scratch, правда
-  r.check = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !r.check(c.c) : false) : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
+  r.check = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !r.check(c.c) : false) : c === 'c_full' ? r.hp >= r.max : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
   r.bcd = Math.max(0, (r.bcd || 0) - dt);
   if (Math.hypot(r.x, r.y - 4) < NEAR + 6) unload(g, r);   // «бандурина поруч» — мішечок вивантажується сам
   if (r.busy <= 0) start(g, r);
@@ -271,7 +276,7 @@ function start(g, r) {
     const t = node?.n != null ? g.tpl[node.n] : r;
     if (!t) { r.busy = 0.25; r.bcd = 2; say(g, 'rnotpl', { x: r.x, y: r.y }); return; }
     if (r.bcd > 0 || g.mine.length >= MAX_OWN) { r.busy = 0.25; return; }
-    const c = priceOf(t.acc); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
+    const c = priceOf(t); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
     g.metal -= c.metal; g.bp -= c.bp; g.made++; r.bcd = BUILD_CD; r.swing = 0.25;
     const n = makeOwn({ name: t.name, prog: t.prog, acc: t.acc }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
   }

@@ -55,7 +55,7 @@ function left() {
     b.onclick = () => { keep(); const L = tpl().acc; if (on) L.splice(L.indexOf(a), 1); else L.push(a); say(on ? `${ACC_NAME[a]} ЗНЯТО` : `${ACC_NAME[a]}: ${ACC_HELP[a]}`, '#ffe08a'); render(); };
     box.append(b);
   }
-  const c = priceOf(tpl().acc), okM = g.metal >= c.metal, okB = g.bp >= c.bp;
+  const c = priceOf(tpl()), okM = g.metal >= c.metal, okB = g.bp >= c.bp;
   $('price').innerHTML = '';
   $('price').append(img(A.metal, 3)); $('price').insertAdjacentHTML('beforeend', T(`${c.metal}`, 2, okM ? '#fff' : '#ff7a64'));
   if (c.bp) { $('price').append(img(A.blueprint, 2)); $('price').insertAdjacentHTML('beforeend', T(`${c.bp}`, 2, okB ? '#fff' : '#ff7a64')); }
@@ -76,7 +76,7 @@ function left() {
 const LOOK = {
   go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_bot: ['#4c97ff', 'go', 'own'], go_band: ['#4c97ff', 'go', 'bench'],
   back: ['#ffab19', 'flag'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
-  c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
+  c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_full: ['#5cb1d6', 'heart'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
   not: ['#59c059'], if: ['#ffab19', 'ask'], ifelse: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
 };
 const ico = (n) => (A.blockIcons[n] ? img(A.blockIcons[n], 2) : img(A.icons[n], 1));
@@ -106,7 +106,7 @@ const noNeed = (id) => FN[id].need && !tpl().acc.includes(FN[id].need);
 const where = new Map();   // масив рядків коду → його елемент на екрані (куди кидати блоки)
 function code() {
   const box = $('code'); box.innerHTML = ''; where.clear();
-  box.append(el('div', 'cname', T(`КОД: ${tpl().name}`, 2, '#ffe08a')));   // чий це код
+  const pr = el('div', 'cname', T(`КОД: ${tpl().name}   ЦІНА: ${priceOf(tpl()).metal}`, 2, '#ffe08a')); pr.append(img(A.metal, 2)); box.append(pr);   // чий це код і скільки коштує (+5 за блок)
   const script = el('div', 'script');
   const hat = el('div', 'blk hat'); hat.style.setProperty('--c', '#ffbf00'); hat.append(ico('flag')); hat.insertAdjacentHTML('beforeend', T('КОЛИ РОБОТА СТВОРЕНО', 2)); script.append(hat);
   script.append(stack(tpl().prog));
@@ -275,7 +275,7 @@ function fns() {
   // скільки схем є: ними відкриваються закриті блоки (із замочком)
   const bl = el('div', 'fh bpline'); bl.append(img(A.blueprint, 2)); bl.insertAdjacentHTML('beforeend', T(`СХЕМ: ${g.bp}`, 2, '#cfe3ff')); box.append(bl);
   head('КЕРУВАННЯ', '#ffab19'); put('if'); put('ifelse'); put('until'); put('back');
-  head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
+  head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_full', 'c_enemy', 'c_player', 'c_res', 'c_obj', 'c_band']) put(id);
   head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_bot', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
   head('ДІЇ', '#ff6680'); for (const id of ['attack', 'collect', 'heal', 'stun', 'build', 'boom']) put(id);
 }

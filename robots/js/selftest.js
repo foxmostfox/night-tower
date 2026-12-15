@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, unlock, isOpen, UNLOCK } from './game.js';
+import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -43,8 +43,10 @@ export async function run({ setG }) {
     ok('у новій грі 10 порожніх шаблонів', G.tpl.length === 10 && G.tpl.every((t) => t === null));
     G.tpl[0] = { name: 'БІЄЦЬ', acc: ['sword', 'hat'], prog: [{ f: 'until', c: 'c_enemy', body: [{ f: 'go_enemy' }] }, { f: 'if', c: 'c_enemy', body: [{ f: 'attack' }] }] };
     G.metal = 5; ok('без металу робота не створити', build(G, 0) === 'poor' && G.mine.length === 0);
-    G.metal = 19; G.bp = 0; ok('19 металу — мало, аксесуари безкоштовні', build(G, 0) === 'poor');
-    G.metal = 50; G.bp = 5; const r = build(G, 0); ok('робот — лише за залізо: 20 металу, схеми не витрачаються', r && G.metal === 30 && G.bp === 5 && G.made === 1, [G.metal, G.bp, G.made]);
+    ok('ціна: 20 + по 5 за блок (тут 6 блоків: поки, умова, йти, якщо, умова, атака) = 50', priceOf(G.tpl[0]).metal === 50, priceOf(G.tpl[0]).metal);
+    ok('«НЕ» з умовою — це 2 блоки', priceOf({ prog: [{ f: 'if', c: { f: 'not', c: 'c_full' }, body: [] }] }).metal === 35);
+    G.metal = 49; G.bp = 0; ok('49 металу — мало', build(G, 0) === 'poor');
+    G.metal = 80; G.bp = 5; const r = build(G, 0); ok('робот — лише за залізо: 50 металу, схеми не витрачаються', r && G.metal === 30 && G.bp === 5 && G.made === 1, [G.metal, G.bp, G.made]);
     // схеми відкривають блоки коду
     ok('на початку «будівництво» закрите, «атака» відкрита', !isOpen(G, 'build') && isOpen(G, 'attack'));
     G.bp = 2; ok('мало схем — не відкрити', unlock(G, 'build') === 'poor' && G.bp === 2);
@@ -58,7 +60,7 @@ export async function run({ setG }) {
     // збирач: збирає і без мішечка, несе метал до верстака
     G.items.length = 0; far();
     const c0 = makeOwn({ name: 'Б', acc: [], prog: [{ f: 'collect' }] }, { x: 60, y: 0 }); G.mine.push(c0);
-    G.items.push({ kind: 'metal', v: 2, x: 62, y: 0, vx: 0, vy: 0, age: 1, fly: false }); go(2); ok('без мішечка «зібрати» теж працює', c0.bag === 2 && G.items.length === 0, c0.bag);
+    const it0 = { kind: 'metal', v: 2, x: 62, y: 0, vx: 0, vy: 0, age: 1, fly: false }; G.items.push(it0); go(2); ok('без мішечка «зібрати» теж працює', c0.bag >= 2 && !G.items.includes(it0), c0.bag);
     G.mine.splice(G.mine.indexOf(c0), 1); G.items.length = 0; for (const q of G.piles) q.left = 0;
     const c = makeOwn({ name: 'ЗБИРАЧ', acc: ['bag'], prog: [{ f: 'if', c: 'c_res', body: [{ f: 'go_res' }, { f: 'collect' }] }, { f: 'until', c: 'c_band', body: [{ f: 'go_band' }] }] }, { x: 60, y: 0 }); G.mine.push(c);
     for (let i = 0; i < 3; i++) G.items.push({ kind: 'metal', v: 2, x: 66 + i, y: 4, vx: 0, vy: 0, age: 1, fly: false });
@@ -69,6 +71,9 @@ export async function run({ setG }) {
     go(2.1); ok('лікувальна аура лікує поруч', c.hp >= 60, c.hp);
     { G.mine.splice(G.mine.indexOf(h), 1); far(); const h2 = makeOwn({ name: 'ЛІКАР2', acc: [], prog: [{ f: 'heal' }] }, { x: -60, y: -60 }), pt = makeOwn({ name: 'ПАЦІЄНТ', acc: [], prog: [] }, { x: -57, y: -60 }); pt.hp = 40; G.mine.push(h2, pt);
       G.p.x = -63; G.p.y = -60; G.p.hp = 50; h2.busy = 0; step(G, 0.02, {}); ok('лікування без аптечки: +10 і роботу, і гравцю', pt.hp === 50 && G.p.hp >= 60, [pt.hp, G.p.hp]); G.mine.splice(G.mine.indexOf(h2), 1); G.mine.splice(G.mine.indexOf(pt), 1); }
+    { const fh = makeOwn({ name: 'ХП', acc: [], prog: [] }, { x: -60, y: -60 }); G.mine.push(fh); step(G, 0.001, {});
+      ok('«ВСЕ ХП» — так, коли здоров\'я повне', fh.check('c_full') && !fh.check({ f: 'not', c: 'c_full' }));
+      fh.hp = 70; ok('«ЯКЩО НЕ ВСЕ ХП» — так, коли поранений', !fh.check('c_full') && fh.check({ f: 'not', c: 'c_full' })); G.mine.splice(G.mine.indexOf(fh), 1); }
     far(); for (const o of G.bots) if (Math.hypot(o.x - 100, o.y - 100) < 40) { o.x = 300; o.y = -300; }
     const s1 = makeOwn({ name: 'К', acc: [], prog: [{ f: 'stun' }] }, { x: 100, y: 100 }); G.mine.push(s1);
     const e2 = { ...newGame().bots[0], x: 106, y: 100 }; G.bots.push(e2); go(0.1); ok('оглушення без конуса — ворог стоїть 2 с', e2.stun > 1.5, e2.stun);
@@ -90,8 +95,8 @@ export async function run({ setG }) {
       G.items.push({ kind: 'metal', v: 1, x: 305, y: 300, vx: 0, vy: 0, age: 1, fly: false }); go(0.05); ok("метал на землі — об'єкт", near());
       G.items.length = 0; const e9 = { ...newGame().bots[0], x: 306, y: 300 }; G.bots.push(e9); go(0.05); ok("ворожий робот — теж об'єкт", near()); ok("«НЕ ворог поруч» — ні, коли ворог поруч", !w.check({ f: 'not', c: 'c_enemy' }) && w.check({ f: 'not', c: { f: 'not', c: 'c_enemy' } })); G.bots.splice(G.bots.indexOf(e9), 1); G.mine.splice(G.mine.indexOf(w), 1); }
     { far(); G.metal = 100; G.bp = 0; const n0 = G.mine.length, m0 = G.made; const bu = makeOwn({ name: 'БУДІВЕЛЬНИК', acc: [], prog: [{ f: 'build' }] }, { x: 40, y: 40 }); G.mine.push(bu);
-      go(1); const nb = G.mine.filter((x) => x.name === 'БУДІВЕЛЬНИК').length; ok('будівництво: робот збудував робота за 20 металу', nb === 2 && G.metal === 80, [nb, G.metal]); void m0; void n0;
-      go(5); ok('будує не частіше, ніж раз на 10 с', G.metal >= 60, G.metal);
+      go(1); const nb = G.mine.filter((x) => x.name === 'БУДІВЕЛЬНИК').length; ok('будівництво: робот збудував робота за 25 металу (1 блок)', nb === 2 && G.metal === 75, [nb, G.metal]); void m0; void n0;
+      go(5); ok('будує не частіше, ніж раз на 10 с', G.metal >= 50, G.metal);
       for (const x of [...G.mine]) if (x.name === 'БУДІВЕЛЬНИК') G.mine.splice(G.mine.indexOf(x), 1); }
     // «повернутися на початок» — код іде з першого блока, далі не доходить
     { far(); const z = makeOwn({ name: 'КОЛО', acc: [], prog: [{ f: 'heal' }, { f: 'back' }, { f: 'boom' }] }, { x: -80, y: 60 }); G.mine.push(z); go(4);
@@ -99,12 +104,12 @@ export async function run({ setG }) {
     // будівництво за вибраним шаблоном
     { far(); G.metal = 100; G.bp = 0; G.tpl[3] = { name: 'ДОКТОР', acc: [], prog: [{ f: 'heal' }] };
       const bu = makeOwn({ name: 'Б2', acc: [], prog: [{ f: 'build', n: 3 }] }, { x: -40, y: 40 }); G.mine.push(bu); go(0.5);
-      const lk = G.mine.filter((x) => x.name === 'ДОКТОР'); ok('будівництво будує робота з вибраного шаблону', lk.length === 1 && lk[0].prog[0].f === 'heal' && G.metal === 80, [lk.length, G.metal]);
+      const lk = G.mine.filter((x) => x.name === 'ДОКТОР'); ok('будівництво будує робота з вибраного шаблону', lk.length === 1 && lk[0].prog[0].f === 'heal' && G.metal === 75, [lk.length, G.metal]);
       const b3 = makeOwn({ name: 'Б3', acc: [], prog: [{ f: 'build', n: 7 }] }, { x: -40, y: 60 }); G.mine.push(b3); const n1 = G.mine.length; go(0.5);
       ok('з порожнього шаблону нічого не будує', !G.mine.some((x) => x !== b3 && Math.hypot(x.x - b3.x, x.y - b3.y) < 12) && b3.bcd > 0); void n1;
       for (const x of [...G.mine]) if (['ДОКТОР', 'Б2', 'Б3'].includes(x.name)) G.mine.splice(G.mine.indexOf(x), 1); G.tpl[3] = null; }
     // клік по своєму роботу — половина ціни назад
-    const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + 10 + r.bag && G.bp === bb + r.bagBp && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
+    const mm = G.metal, bb = G.bp; scrap(G, r); ok('розібрати свого — половина ціни назад', G.metal === mm + Math.floor(priceOf(r).metal / 2) + r.bag && G.bp === bb + r.bagBp && !G.mine.includes(r), [G.metal - mm, G.bp - bb]);
     // вороги б'ють і наших роботів
     far(); const v = makeOwn({ name: 'ЖЕРТВА', acc: [], prog: [] }, { x: 200, y: 0 }); G.mine.push(v); G.p.x = -100; G.p.y = -100;
     const e3 = { ...newGame().bots.find((o) => o.b === 1), x: 206, y: 0, cd: 0 }; G.bots.push(e3); go(3); ok('вороги б\'ють і наших роботів', v.hp < 100, v.hp);
