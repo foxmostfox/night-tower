@@ -58,26 +58,53 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
 #price { display: flex; align-items: center; gap: 6px; }
 #b-build { padding: 10px 12px !important; background: #6e8048 !important; box-shadow: 0 4px 0 #2a2426; }
 #b-build.poor { background: #7d6d62 !important; }
-#code { background: #3a3034; border: 3px solid #2a2426; padding: 8px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+#code { background: #3a3034 repeating-linear-gradient(0deg, transparent 0 23px, rgba(255,255,255,.035) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(255,255,255,.035) 23px 24px); border: 3px solid #2a2426; padding: 10px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 #code .make { margin: auto; padding: 22px 26px; background: #6e8048 !important; box-shadow: 0 5px 0 #2a2426; }
-.ln { position: relative; display: flex; align-items: center; min-height: 32px; padding-right: 40px; background: #54464a; border-left: 4px solid #8e6f68; }
-.ln.blk { background: #5e4d3c; border-left-color: #ffe08a; cursor: pointer; }
-.ln.target { outline: 3px solid #ffe08a; outline-offset: -3px; }
-.ln .del { position: absolute; right: 3px; top: 3px; bottom: 3px; width: 30px; background: #3a3034 !important; }
-.here { border: 2px dashed #ffe08a; padding: 4px 8px; opacity: .8; }
+.tip { opacity: .85; }
 #fns { position: relative; background: #6f5651; border: 3px solid #2a2426; min-height: 0; display: flex; }
 #fold { position: absolute; left: -3px; top: 10px; transform: translateX(-100%); width: 30px; height: 48px; background: #ffe08a !important; z-index: 1; }
 #bench.folded #fold { position: static; transform: none; width: 100%; height: 48px; margin-top: 10px; }
-#fnlist { flex: 1; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+#fnlist { flex: 1; overflow: auto; padding: 6px 6px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }
 #bench.folded #fnlist { display: none; }
-.fh { padding: 4px 2px 0; }
-.fn { justify-content: flex-start !important; padding: 7px 8px !important; background: #8a6e62 !important; text-align: left; }
-.fn.cond { background: #5f7a8a !important; }
-.fn.boxf { background: #a8853c !important; }
-.fn.boxf.on { outline: 3px solid #ffe08a; }
-.fn.pick { box-shadow: 0 0 0 3px #ffe08a; }
-.fn.off { background: #6b5d58 !important; }
-.fn .pic { margin-left: auto; height: 18px; width: auto; }
+.fh { display: flex; align-items: center; gap: 6px; padding-top: 4px; }
+.fh i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #2a2426; }
+
+/* ---------- блоки як у Scratch ---------- */
+.script { display: flex; flex-direction: column; align-items: flex-start; }
+.stack { display: flex; flex-direction: column; align-items: flex-start; min-width: 60px; }
+.blk { --c: #4c97ff; flex-shrink: 0; position: relative; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px 6px 10px; margin-bottom: 4px;
+  background: var(--c); border: 2px solid rgba(0,0,0,.38); border-radius: 6px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), inset 0 2px 0 rgba(255,255,255,.2);
+  cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; white-space: nowrap; }
+/* виріз згори і виступ знизу — щоб блоки чіплялися один до одного */
+.blk::before { content: ''; position: absolute; left: 14px; top: -2px; width: 18px; height: 6px; background: #3a3034; border: 2px solid rgba(0,0,0,.38); border-top: 0; border-radius: 0 0 4px 4px; }
+.blk::after { content: ''; position: absolute; left: 14px; bottom: -8px; width: 18px; height: 6px; background: var(--c); border: 2px solid rgba(0,0,0,.38); border-top: 0; border-radius: 0 0 4px 4px; z-index: 1; }
+.blk .pic { flex: none; }
+.blk.off { filter: grayscale(.85) brightness(.8); }
+.blk.target { outline: 3px solid #fff; outline-offset: 1px; }
+.blk.moving { opacity: .3; }
+.blk.hat { border-radius: 22px 22px 6px 6px; padding-top: 12px; cursor: default; touch-action: auto; }
+.blk.hat::before { display: none; }
+.blk.cap { border-radius: 6px 6px 12px 12px; cursor: default; touch-action: auto; opacity: .9; }
+.blk.cap::after { display: none; }
+/* обгортка ЯКЩО / ПОКИ НЕ: верх, «рука» зліва, низ */
+.blk.c { flex-direction: column; align-items: stretch; padding: 0; gap: 0; }
+.blk.c > .bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px; min-height: 38px; }
+.blk.c > .bar.bot { min-height: 16px; padding: 0; border-radius: 0 0 6px 6px; }
+.blk.c > .inner { margin-left: 16px; padding: 8px 0 4px 0; min-height: 34px; background: #3a3034; border: 2px solid rgba(0,0,0,.38); border-right: 0; border-radius: 6px 0 0 6px; padding-left: 4px; }
+.blk.c > .inner.mini { min-height: 14px; padding: 0; }
+.inner .empty { width: 80px; height: 26px; border: 2px dashed rgba(255,255,255,.25); border-radius: 6px; margin: 2px 0 6px; }
+/* шестикутна умова і віконце для неї */
+.hex { --c: #5cb1d6; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 16px; background: var(--c);
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
+.cslot { display: inline-flex; align-items: center; min-width: 70px; height: 32px; padding: 0 14px; background: rgba(0,0,0,.28);
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%); cursor: pointer; }
+.cslot:has(.hex) { padding: 0; background: none; }
+.cslot.hot { background: #fff8; }
+.blk.hexwrap { background: none; border: 0; box-shadow: none; padding: 0; min-height: 0; }
+.blk.hexwrap::before, .blk.hexwrap::after { display: none; }
+.blk.pal { margin-bottom: 2px; }
+.drop { width: 120px; height: 6px; margin: 2px 0 6px; background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #2a2426; }
+.ghost { position: fixed !important; left: 0; top: 0; z-index: 20; pointer-events: none; opacity: .92; filter: drop-shadow(0 6px 4px rgba(0,0,0,.45)); margin: 0; }
 /* вузький екран (телефон вертикально): усе стовпчиком */
 @media (max-aspect-ratio: 1/1) {
   #bench .frame, #bench.folded .frame { grid-template-columns: minmax(0, 1fr) 46px; grid-template-rows: auto auto minmax(90px, 1fr) auto; gap: 6px; padding: 6px; }
@@ -90,7 +117,10 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
   #code { grid-column: 1 / 3; }
   #fns, #bench.folded #fns { grid-column: 1 / 3; max-height: 34vh; flex-direction: column; }
   #fold, #bench.folded #fold { position: static; transform: none; width: 100%; height: 30px; margin: 0; flex: none; }
-  #fnlist { display: flex; }
+  #fnlist { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+  #fnlist .blk.c > .inner, #fnlist .blk.c > .bar.bot { display: none; }
+  #fns, #bench.folded #fns { max-height: 30vh; }
+  .fh { width: 100%; }
 }
 /* низький екран (телефон горизонтально): ліва панель щільніша, щоб кнопку «Створити» було видно */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
@@ -100,4 +130,5 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
   #rpic { flex: 1 1 0; min-height: 0; overflow: hidden; }
   #accs { gap: 3px; }
   #b-build { padding: 6px 8px !important; }
+  #fnlist .blk.c > .inner, #fnlist .blk.c > .bar.bot { display: none; }
 }
