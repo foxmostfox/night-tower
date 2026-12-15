@@ -186,3 +186,11 @@ button.big:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a2426; }
 }
 .cname { padding-bottom: 2px; }
 @media (min-width: 701px) and (min-height: 501px) { #bench:not(.coding) #b-build svg.px, #bench:not(.coding) #b-code svg.px { height: 20px; width: auto; } #bench:not(.coding) #rname svg.px { height: 30px; width: auto; } }
+/* «НЕ»: зелений шестикутник з віконцем для ще однієї умови всередині */
+.hex.not { padding: 0 10px 0 14px; gap: 6px; height: 36px; }
+.hex .cslot { height: 28px; min-width: 56px; padding: 0 10px; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); }
+.hex .cslot:has(.hex) { padding: 0; clip-path: none; }
+.hex .hex { height: 28px; }
+.hex .hex.not { height: 32px; }
+@media (max-aspect-ratio: 1/1) { .hex.not { height: 30px; } .hex .cslot, .hex .hex { height: 22px; } .hex .hex.not { height: 26px; } }
+.blk.c > .bar.mid { min-height: 30px; padding: 4px 12px 4px 10px; }
