@@ -25,7 +25,7 @@ export async function run({ setG }) {
   // поламаний робот: 4–6 металу, інколи креслення; пробіл збирає
   { let bp = 0, bad = 0; for (let i = 0; i < 400; i++) { g.items.length = 0; const o = { ...newGame().bots[0], x: 100, y: 0 }; g.bots.push(o); kill(g, o); const m = g.items.filter((it) => it.kind === 'metal').length; if (m < 4 || m > 6) bad++; bp += g.items.some((it) => it.kind === 'bp'); }
     ok('з робота 4–6 шматків металу', !bad, bad); ok('креслення приблизно в чверті випадків', bp > 60 && bp < 140, bp); }
-  { g.items.length = 0; g.wait.length = 0; g.bots.length = 0; g.metal = 0; g.p.x = 100; g.p.y = 0; const o = { ...newGame().bots.find((q) => q.b === 1), x: 100, y: 0 }; g.bots.push(o); kill(g, o); run(1); const n = g.items.length; pick(g); run(2);
+  { g.items.length = 0; g.wait.length = 0; g.bots.length = 0; g.metal = 0; g.p.x = 100; g.p.y = 0; for (const q of g.piles) if (Math.hypot(q.x - 100, q.y) < 40) q.y += 80; const o = { ...newGame().bots.find((q) => q.b === 1), x: 100, y: 0 }; g.bots.push(o); kill(g, o); run(1); const n = g.items.length; pick(g); run(2);
     ok('пробіл збирає метал (у 2 біомі шматок по 2)', g.items.length === 0 && g.metal >= 8 && g.metal % 2 === 0, g.metal + ' ' + n); }
   { const q = g.piles[0]; g.p.x = q.x; g.p.y = q.y; g.bots.length = 0; const m = g.metal, l = q.left; pick(g); run(1); ok('груда заліза дає метал по шматку', g.metal === m + 1 && q.left === l - 1, g.metal - m); }
   { g.wait.length = 0; const n = g.bots.length; const o = { ...newGame().bots[0], x: 300, y: 300 }; g.bots.push(o); kill(g, o); run(9); ok('зламаний робот повертається', g.bots.length === n + 1, g.bots.length - n); }
