@@ -132,9 +132,83 @@ function makeBench() {
 export let bench = null;
 export const arrow = sprite(['..k..', '.kwk.', 'kwwwk', '.kwk.', '.kwk.', '.kkk.'], { k: '#2a2426', w: '#f2e6c8' });
 
+// ---------- роботи-вороги: у кожному біомі свій, зовсім не схожий на робота гравця ----------
+const FOES = [
+  sprite([ // 1 біом — іржавий коробковий робот на двох ногах, одне червоне око, погнута антена
+    '..........k...........',
+    '.........kck..........',
+    '..........kk..........',
+    '...........k..........',
+    '....kkkkkkkkkkkkkk....',
+    '...kccaaaaaaaaaaaak...',
+    '...kcaaaakkkkkaaabk...',
+    '...kaaaaakrRrkaaabk...',
+    '...kaaaaakrrrkaaabk...',
+    '...kaaaaaakkkaaaabk...',
+    '...kaabaaaaaaaabaabk..',
+    '...kaaaakkkkkkaaabk...',
+    '...kbbbbbbbbbbbbbbk...',
+    '....kkkkkkkkkkkkkk....',
+    '.....kmk......kmk.....',
+    '...kkmmkk...kkkmmkk...',
+    '..kaaaaaak..kaaaaaak..',
+    '..kabaabak..kabaabak..',
+    '..kaaaaaak..kaaaaaak..',
+    '...kkkkkk....kkkkkk...',
+    '....kmk........kmk....',
+    '....kmk........kmk....',
+    '...kkkkk......kkkkk...',
+    '..kbbbbbk....kbbbbbk..',
+  ], { k: '#2a2426', a: '#a8633f', b: '#7a4430', c: '#c98a5c', m: '#6f767c', r: '#b8321e', R: '#ff7a5a' }),
+  sprite([ // 2 біом — сталевий павук: пласкій корпус, два ока, клешні й чотири ноги
+    '.......kkkkkkkkkkkk.......',
+    '.....kkccccccccccbbkk.....',
+    '....kccaaaaaaaaaaaabbk....',
+    'kk.kcaaakkkaaaakkkaaabk.kk',
+    'kmkkaaakrRrkaakrRrkaabkkmk',
+    'kmmkaaakrrrkaakrrrkaabkmmk',
+    '.kmkaaaakkkaaaakkkaaabkmk.',
+    '..kkaaaaaaaaaaaaaaaaabkk..',
+    '..kmkbaakkkkkkkkkkaabkmk..',
+    '.kmmkkbbbbbbbbbbbbbbkkmmk.',
+    '.kmk.kkkkkkkkkkkkkkkk.kmk.',
+    'kmk..kmk..........kmk..kmk',
+    'kmk..kmk..........kmk..kmk',
+    'kk..kmk............kmk..kk',
+    '...kmk..............kmk...',
+    '..kmk................kmk..',
+    '..kk..................kk..',
+  ], { k: '#1f2228', a: '#8a96a2', b: '#5f6b78', c: '#b8c4ce', m: '#4a525c', r: '#c0281c', R: '#ff6a50' }),
+  sprite([ // 3 біом — великий лісовий робот: мох і листя на голові, червоний візор, важкі кулаки
+    '.......kk..kkk..kk.........',
+    '......kLLkkLLLkkLLk........',
+    '.....kLlLLLlLLLlLLLk.......',
+    '....kkkkkkkkkkkkkkkkk......',
+    '....kcaaaaaaaaaaaaabk......',
+    '....kakkkkkkkkkkkkabk......',
+    '....kakrRRRrrRRRrkabk......',
+    '....kakkkkkkkkkkkkabk......',
+    '....kaaaaaaaaaaaaaabk......',
+    '.kkkkkkkkkkkkkkkkkkkkkkk...',
+    'kcaakcaaaaaaaaaaaaaabkaabk.',
+    'kaabkaaLaaaaaaaaLaaabkaabk.',
+    'kaabkaLLLaaakkkaaaaabkaabk.',
+    'kaabkaaaaaaakrkaaaaabkaabk.',
+    'kaabkaaaaaaakkkaaaLabkaabk.',
+    'kkkkkaaaaaaaaaaaaLLLbkkkkk.',
+    'kmmmkbbbbbbbbbbbbbbbbkmmmk.',
+    'kmmmkkkkkkkkkkkkkkkkkkmmmk.',
+    '.kkk..kaaak.....kaaak.kkk..',
+    '......kaabk.....kaabk......',
+    '......kaabk.....kaabk......',
+    '.....kkkkkkk...kkkkkkk.....',
+    '.....kbbbbbk...kbbbbbk.....',
+  ], { k: '#262a20', a: '#6f7f4c', b: '#4f5c36', c: '#8fa064', m: '#6f767c', L: '#7fa04a', l: '#5c7a34', r: '#b8241a', R: '#ff6a4a' }),
+];
+
 // усе, що потребує картинки користувача, — після її завантаження
 export async function load() {
   seed = 7; trees = [0, 1, 2].map(tree); bench = makeBench(); floor = [0, 1, 2].map((b) => { if (b === 1) { const t = stoneTile(); return [t, t, t, t]; } return Array.from({ length: 4 }, () => (b === 0 ? dirtTile : grassTile)()); });   // бруківка одна й безшовна
   const img = new Image(); img.src = 'img/robot.png'; await img.decode();
-  for (const s of SKINS) { const c = skin(img, s); bots.push({ img: c, white: flash(c) }); }
+  for (const c of FOES) bots.push({ img: c, white: flash(c) }); { const c = skin(img, SKINS[3]); bots.push({ img: c, white: flash(c) }); }   // 0–2 — вороги, 3 — робот гравця (картинка користувача)
 }
