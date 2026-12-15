@@ -34,7 +34,7 @@ export const FN = {
   c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
   if: { t: 'ЯКЩО', box: true },
   until: { t: 'ПОКИ НЕ', box: true },
-  go_pile: { t: 'ЙТИ ДО КУПИ' },
+  go_pile: { t: 'ЙТИ ДО ГОРИ СМІТТЯ' },
   go_obj: { t: "ЙТИ ДО ОБ'ЄКТА" },
   go_res: { t: 'ЙТИ ДО РЕСУРСУ' },
   go_player: { t: 'ЙТИ ДО ГРАВЦЯ' },
@@ -88,7 +88,10 @@ export function newGame(save = null) {
   return g;
 }
 
-function makePile(b, p = null) { const s = spotIn(b, p, 50), n = 6 + Math.floor(Math.random() * 5) + b * 2; return { b, x: s.x, y: s.y, left: n, max: n }; }
+// гора сміття: 6–10 шматків (далі від центру — більше), серед них 1 схема (у 3 біомі — 2); вибрав усе — за 20 с з'являється нова
+function makePile(b, p = null) { const s = spotIn(b, p, 50), n = 6 + Math.floor(Math.random() * 5) + b * 2; return { b, x: s.x, y: s.y, left: n, max: n, bp: b === 2 ? 2 : 1 }; }
+// один шматок з гори: метал або схема (схеми розкидані серед шматків)
+function dig(q) { const isBp = q.bp > 0 && Math.random() < q.bp / q.left; q.left--; if (isBp) q.bp--; return isBp ? 'bp' : 'metal'; }
 
 const say = (g, t, extra = {}) => g.events.push({ t, ...extra });
 
@@ -170,7 +173,7 @@ export function pick(g) {
   const p = g.p; let got = 0;
   for (const it of g.items) if (!it.fly && it.age > 0.25 && Math.hypot(it.x - p.x, it.y - p.y) < PICK_R) { it.fly = true; it.age = 0; got++; }
   const q = g.piles.find((q) => q.left > 0 && Math.hypot(q.x - p.x, q.y - p.y) < PICK_R);
-  if (q) { q.left--; const a = Math.random() * Math.PI * 2; g.items.push({ kind: 'metal', v: 1, x: q.x, y: q.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, age: 1, fly: true }); say(g, 'mine', { x: q.x, y: q.y }); got++; }
+  if (q) { const kind = dig(q), a = Math.random() * Math.PI * 2; g.items.push({ kind, v: 1, x: q.x, y: q.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, age: 1, fly: true }); say(g, 'mine', { x: q.x, y: q.y }); got++; }
   if (!got) say(g, 'nothing');
   return got;
 }
@@ -246,7 +249,7 @@ function start(g, r) {
   else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = r.acc.includes('sword') ? 12 : 4; o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {
     let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (r.bag + r.bagBp >= BAG) break; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') r.bag += it.v; else r.bagBp += it.v; g.items.splice(i, 1); got++; } }
-    const q = !got && r.bag < BAG && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { q.left--; r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
+    const q = !got && r.bag < BAG && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') r.bagBp++; else r.bag++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
     if (!got) r.busy = 0.25; else say(g, 'rtake', { x: r.x, y: r.y, n: got });
   }
   else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
