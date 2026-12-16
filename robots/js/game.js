@@ -14,7 +14,10 @@ export const ROBO = [
   { name: 'ЛІСОВИЙ РОБОТ', dmg: 10, hp: 200, n: 30, val: 3 },
   { name: 'СНІГОВИЙ РОБОТ', dmg: 15, hp: 250, n: 20, val: 4 },
   { name: 'ЛАВОВИЙ РОБОТ', dmg: 20, hp: 300, n: 20, val: 5 },
+  // злюща гайка (ідея користувача): інколи випадає з поламаного ворога, встає й біжить на гравця
+  { name: 'ЗЛЮЩА ГАЙКА', dmg: 3, hp: 20, n: 0, val: 1, nut: true },
 ];
+export const NUT = 5, NUT_CHANCE = 0.15, NUT_RUN = 14, NUT_UP = 0.8;   // гайка трохи повільніша за гравця (18) — можна втекти
 export const NO_SPAWN = 60, SEE = 60;          // слова користувача: не з'являються ближче 60 до центру, помічають гравця за 60
 export const HIT = 10, HIT_R = 11, HIT_CD = 0.45; // Q б'є на 10 (слова користувача)
 export const BOT_R = 7, BOT_CD = 1;           // робот б'є, коли поруч, раз на секунду
@@ -168,12 +171,14 @@ export function step(g, dt, input = {}) {
 function bot(g, o, dt) {
   const r = ROBO[o.b]; o.cd = Math.max(0, o.cd - dt); o.hurt = Math.max(0, o.hurt - dt); o.swing = Math.max(0, (o.swing || 0) - dt);
   if (o.stun > 0) { o.stun -= dt; o.moving = false; return; }   // оглушений конусом — стоїть
+  if (o.stand > 0) { o.stand -= dt; o.moving = false; return; }   // гайка ще лежить і встає
   // ціль — найближчий: гравець або наш робот
   let p = g.p, d = Math.hypot(p.x - o.x, p.y - o.y);
   for (const m of g.mine) { const e = Math.hypot(m.x - o.x, m.y - o.y); if (e < d) { d = e; p = m; } }
-  o.chase = d < SEE;
+  if (r.nut) { p = g.p; d = Math.hypot(p.x - o.x, p.y - o.y); }   // гайка біжить лише на гравця, де б він не був
+  o.chase = r.nut || d < SEE;
   let tx, ty, sp;
-  if (o.chase) { tx = p.x; ty = p.y; sp = BOT_RUN; }
+  if (o.chase) { tx = p.x; ty = p.y; sp = r.nut ? NUT_RUN : BOT_RUN; }
   else {
     if ((o.think -= dt) <= 0 || !o.to) { o.think = rand(2, 5); const s = inBox(o.b, { x: o.x + rand(-40, 40), y: o.y + rand(-40, 40) }, 6); o.to = biomeOf(s.x, s.y) === o.b && Math.hypot(s.x, s.y) > NO_SPAWN * 0.8 ? s : null; }
     if (o.to && Math.random() < 0.6) { tx = o.to.x; ty = o.to.y; sp = BOT_WALK; }
@@ -200,12 +205,14 @@ export function hit(g) {
 
 // робот зламався: 4–6 шматків металу (дорожчі в далеких біомах) і з шансом 25% креслення
 export function kill(g, o) {
-  g.kills++;   // для рейтингу: скільки ворожих роботів зламано за всю гру
-  g.bots.splice(g.bots.indexOf(o), 1); g.wait.push({ b: o.b, t: RESPAWN });
-  const n = 4 + Math.floor(Math.random() * 3), drop = (kind, v) => { const a = Math.random() * Math.PI * 2, s = rand(14, 30); g.items.push({ kind, v, x: o.x, y: o.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, fly: false }); };
+  const nut = ROBO[o.b].nut;
+  g.bots.splice(g.bots.indexOf(o), 1);
+  if (!nut) { g.kills++; g.wait.push({ b: o.b, t: RESPAWN }); }   // для рейтингу: скільки ворожих роботів зламано; гайки не рахуються й не з'являються знову
+  const n = nut ? 1 + Math.floor(Math.random() * 2) : 4 + Math.floor(Math.random() * 3), drop = (kind, v) => { const a = Math.random() * Math.PI * 2, s = rand(14, 30); g.items.push({ kind, v, x: o.x, y: o.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, fly: false }); };
   for (let i = 0; i < n; i++) drop('metal', ROBO[o.b].val);
-  if (Math.random() < BP_CHANCE) drop('bp', 1);
+  if (!nut && Math.random() < BP_CHANCE) drop('bp', 1);
   say(g, 'kill', { x: o.x, y: o.y, n });
+  if (!nut && Math.random() < NUT_CHANCE) { g.bots.push({ ...makeBot(NUT, o), stand: NUT_UP }); say(g, 'nut', { x: o.x, y: o.y }); }
 }
 
 // пробіл: усе поруч летить до гравця; біля груди заліза — відбиваєш один шматок

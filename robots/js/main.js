@@ -70,7 +70,9 @@ function draw(dt) {
 function shadow(x, y, r) { lx.fillStyle = 'rgba(30,20,24,.28)'; lx.beginPath(); lx.ellipse(x, y, Math.max(3, r), Math.max(2, r * 0.35), 0, 0, Math.PI * 2); lx.fill(); }
 function drawBot(o, x, y) {
   const s = o.own ? A.robotPic(o.acc) : A.bots[o.b], img = o.hurt > 0.07 ? s.white : s.img, bob = o.moving ? Math.round(Math.abs(Math.sin(o.walk))) : 0, lean = o.swing > 0 ? 2 * o.face : 0;
-  shadow(x, y, 12); lx.save(); lx.translate(x + lean, y - bob); if (o.face < 0) lx.scale(-1, 1); lx.drawImage(img, -(img.width >> 1), -img.height + 1); lx.restore();
+  shadow(x, y, 12); lx.save(); lx.translate(x + lean, y - bob); if (o.face < 0) lx.scale(-1, 1);
+  if (o.stand > 0) { lx.rotate(-Math.PI / 2 * Math.min(1, o.stand / 0.4)); }   // гайка лежить і піднімається
+  lx.drawImage(img, -(img.width >> 1), -img.height + 1); lx.restore();
   // зелена шкала ХП над роботом (слова користувача)
   const w = 24, k = Math.max(0, o.hp / o.max), top = y - img.height - 6; lx.fillStyle = '#2a2426'; lx.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); lx.fillStyle = '#4a3a3a'; lx.fillRect(x - w / 2, top, w, 3); lx.fillStyle = '#62d04a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 3); lx.fillStyle = '#a6f08a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 1);
   if (o.stun > 0) text('!!', x, top - 9, '#ffe08a');   // оглушений
@@ -158,6 +160,7 @@ function events() {
     else if (e.t === 'lost') toast(`${e.name} ЗЛАМАЛИ ВОРОГИ`, '#ff7a64');
     else if (e.t === 'boom') { pop('БУМ!', e.x, e.y - 4, '#ffb84a'); }
     else if (e.t === 'stun') pop('ОГЛУШЕНО', e.x, e.y - 6, '#ffe08a');
+    else if (e.t === 'nut') pop('ГАЙКА ОЖИЛА!', e.x, e.y - 6, '#ff7a64');
     else if (e.t === 'aura' && e.n) pop('+' + (e.v || 5) + ' ХП', e.x, e.y - 6, '#a6f08a');
     else if (e.t === 'unload') pop('+' + e.v, e.x, e.y - 6, '#dfe4ea');
     else if (e.t === 'rtake') pop('+' + e.n, e.x, e.y - 6, '#c9e2dd');
