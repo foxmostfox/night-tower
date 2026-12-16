@@ -229,3 +229,4 @@ body.touch #b-spire { bottom: auto; top: calc(10px + env(safe-area-inset-top)); 
 .slot.tab.back { background: #a8857c !important; }
 @media (max-aspect-ratio: 1/1) { #slots, #slots.sp { grid-template-columns: auto repeat(5, 1fr); } #slots:not(.sp) .slot.tab { grid-row: span 2; height: auto; } }
 #accs[hidden], #mods[hidden] { display: none !important; }
+#r-sbp[hidden] { display: none; }
