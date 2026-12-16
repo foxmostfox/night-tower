@@ -1,9 +1,13 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
+import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
   ok('біоми — квадрат у квадраті', biomeOf(0, 0) === 0 && biomeOf(149, -149) === 0 && biomeOf(151, 0) === 1 && biomeOf(0, 299) === 1 && biomeOf(-301, 0) === 2 && biomeOf(440, 440) === 2);
+  ok('угорі сніг, унизу лава, по боках пісок', biomeOf(0, -460) === 3 && biomeOf(-400, -700) === 3 && biomeOf(0, 460) === 4 && biomeOf(400, 740) === 4 && biomeOf(440, 0) === 2);
+  ok('температура: сніг 0, центр 50, лава 100', tempAt(-EDGE) === 0 && tempAt(0) === 50 && tempAt(EDGE) === 100 && tempAt(-500) < 25 && tempAt(500) > 75);
+  ok('у снігу й лаві є свої вороги, дерева й гори сміття', [3, 4].every((b) => g.bots.some((o) => o.b === b && biomeOf(o.x, o.y) === b) && TREES.some((t) => t.b === b && biomeOf(t.x, t.y) === b) && g.piles.some((q) => q.b === b && biomeOf(q.x, q.y) === b)));
+  ok('сніговий і лавовий роботи сильніші', ROBO[3].dmg > ROBO[2].dmg && ROBO[4].dmg > ROBO[3].dmg && ROBO[4].hp > ROBO[2].hp);
   const by = (b) => g.bots.filter((o) => o.b === b);
   ok('роботів 10 / 20 / 30', by(0).length === 10 && by(1).length === 20 && by(2).length === 30, [0, 1, 2].map((b) => by(b).length));
   ok('ніхто не з’являється ближче 60 до центру', g.bots.every((o) => Math.hypot(o.x, o.y) >= NO_SPAWN), Math.min(...g.bots.map((o) => Math.hypot(o.x, o.y))));
@@ -12,6 +16,7 @@ export async function run({ setG }) {
   // гравець ходить
   const x0 = g.p.x; run(1, { mx: 1 }); ok('гравець іде праворуч', g.p.x > x0 + 15, g.p.x - x0);
   run(60, { mx: 1 }); ok('за край карти не вийти', g.p.x <= HALF[2], g.p.x);
+  { const y0 = g.p.y; run(60, { my: -1 }); ok('угору можна дійти до снігу, але не за край', g.p.y < -HALF[2] && g.p.y >= -EDGE, g.p.y); g.p.y = y0; }
   // робот помічає за 60 і б'є з силою свого біому
   for (const b of [0, 1, 2]) {
     g.p.x = b === 0 ? 100 : b === 1 ? 220 : 380; g.p.y = 0; g.p.hp = 100; g.bots.length = 0; g.wait.length = 0;
@@ -64,6 +69,17 @@ export async function run({ setG }) {
     G.bp = 5; ok('відкрити «будівництво» за 3 схеми', unlock(G, 'build') === 'ok' && isOpen(G, 'build') && G.bp === 5 - UNLOCK.build, G.bp);
     ok('відкриті блоки зберігаються', newGame(JSON.parse(JSON.stringify({ open: G.open }))).open.includes('build'));
     ok('шапка лише для краси: 100 ХП', r.max === 100);
+    // нові блоки: ВИПАДКОВО … АБО …, до холоду / тепла, температура < N
+    { const keep = G.mine.splice(0), kb = G.bots.splice(0);
+      let a = 0, b = 0; for (let i = 0; i < 200; i++) { const o = makeOwn({ name: 'В', acc: [], prog: [{ f: 'or', body: [{ f: 'attack' }], else: [{ f: 'stun' }] }] }, { x: 300, y: 0 }); const v = o.gen.next().value; if (v.f === 'attack') a++; else if (v.f === 'stun') b++; }
+      ok('ВИПАДКОВО: робот робить то одне, то інше', a > 60 && b > 60 && a + b === 200, [a, b]);
+      const c = makeOwn({ name: 'Х', acc: [], prog: [{ f: 'go_cold' }] }, { x: 300, y: 0 }), h = makeOwn({ name: 'Т', acc: [], prog: [{ f: 'go_hot' }] }, { x: 300, y: 0 }); G.mine.push(c, h); step(G, 0.5, {}); step(G, 0.5, {});
+      ok('ЙТИ ДО ХОЛОДУ — угору, ДО ТЕПЛА — униз', c.y < -8 && h.y > 8, [Math.round(c.y), Math.round(h.y)]);
+      const t = makeOwn({ name: 'Т2', acc: [], prog: [] }, { x: 300, y: -500 }); G.mine.push(t); step(G, 0.02, {});
+      ok('умова «температура < 25» у снігу так, < 50 у лаві ні', t.check({ f: 'c_temp', n: 25 }) && (t.y = 600, !t.check({ f: 'c_temp', n: 50 })) && t.check({ f: 'c_temp', n: 100 }));
+      ok('нові блоки рахуються в ціні', priceOf({ prog: [{ f: 'or', body: [{ f: 'go_cold' }], else: [] }, { f: 'if', c: { f: 'c_temp', n: 75 }, body: [] }] }).metal === 20 + 5 * 4);
+      ok('нові блоки закриті, відкриваються схемами', !isOpen(G, 'or') && !isOpen(G, 'go_cold') && !isOpen(G, 'c_temp'));
+      G.mine.length = 0; G.mine.push(...keep); G.bots.length = 0; G.bots.push(...kb); }
     far(); const e = { ...newGame().bots.find((o) => o.b === 0), x: r.x + 40, y: r.y, hp: 100 }; G.bots.push(e); e.cd = 99;
     go(3); ok('код «поки не ворог поруч — йти до ворога» веде до ворога', Math.hypot(e.x - r.x, e.y - r.y) < 13, Math.round(Math.hypot(e.x - r.x, e.y - r.y)));
     go(4); ok('а «якщо ворог поруч — атака» б\'є по 8 (меч лише для краси)', e.hp < 100 && (100 - e.hp) % 8 === 0, e.hp);

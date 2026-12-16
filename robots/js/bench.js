@@ -87,20 +87,28 @@ function left() {
 // ---------- код, як у Scratch: кольорові блоки-пазли, ЯКЩО / ПОКИ НЕ обгортають інші блоки, умови — шестикутники ----------
 // колір і іконки кожного блока (кольори — як у Scratch)
 const LOOK = {
-  go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_bot: ['#4c97ff', 'go', 'own'], go_band: ['#4c97ff', 'go', 'bench'],
+  go_pile: ['#4c97ff', 'go', 'pile'], go_obj: ['#4c97ff', 'go', 'obj'], go_res: ['#4c97ff', 'go', 'res'], go_player: ['#4c97ff', 'go', 'player'], go_enemy: ['#4c97ff', 'go', 'enemy'], go_bot: ['#4c97ff', 'go', 'own'], go_band: ['#4c97ff', 'go', 'bench'], go_cold: ['#4c97ff', 'go', 'snow'], go_hot: ['#4c97ff', 'go', 'fire'],
   back: ['#ffab19', 'flag'], attack: ['#ff6680', 'sword'], collect: ['#59c059', 'bag'], heal: ['#cf63cf', 'kit'], stun: ['#9966ff', 'cone'], boom: ['#ff8c1a', 'boom'], build: ['#0fbd8c', 'gear'],
-  c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_full: ['#5cb1d6', 'heart'], c_bot: ['#5cb1d6', 'own'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'],
-  not: ['#59c059'], if: ['#ffab19', 'ask'], ifelse: ['#ffab19', 'ask'], until: ['#ffab19', 'loop'],
+  c_res: ['#5cb1d6', 'res'], c_obj: ['#5cb1d6', 'obj'], c_band: ['#5cb1d6', 'bench'], c_full: ['#5cb1d6', 'heart'], c_bot: ['#5cb1d6', 'own'], c_player: ['#5cb1d6', 'player'], c_enemy: ['#5cb1d6', 'enemy'], c_temp: ['#5cb1d6', 'temp'],
+  not: ['#59c059'], if: ['#ffab19', 'ask'], ifelse: ['#ffab19', 'ask'], or: ['#ffab19', 'dice'], until: ['#ffab19', 'loop'],
 };
 const ico = (n) => (A.blockIcons[n] ? img(A.blockIcons[n], 2) : img(A.icons[n], 1));
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 // вміст блока: іконки + напис
 function face(id, into) { const [, ...ic] = LOOK[id]; for (const n of ic) into.append(ico(n)); into.insertAdjacentHTML('beforeend', T(FN[id].t, 2)); return into; }
 function hexa(id) { const h = el('span', 'hex'); h.style.setProperty('--c', LOOK[id][0]); return face(id, h); }
-const mkCond = (id) => (id === 'not' ? { f: 'not', c: null } : id);
+const mkCond = (id) => (id === 'not' ? { f: 'not', c: null } : id === 'c_temp' ? { f: 'c_temp', n: 50 } : id);
+const TEMPS = [100, 75, 50, 25];
+// «ТЕМПЕРАТУРА < N»: натиснути на число — наступне (100, 75, 50, 25)
+function tempHex(c, live) {
+  const h = hexa('c_temp'), v = el('span', 'cslot pick', T(String(c ? c.n : 50), 2));
+  if (live) v.onclick = (e) => { if (drag?.moved) return; e.stopPropagation(); keep(); c.n = TEMPS[(TEMPS.indexOf(c.n) + 1) % TEMPS.length]; code(); };
+  h.append(v); return h;
+}
 // умова на екрані: звичайна — шестикутник; «НЕ» — зелений шестикутник з віконцем для ще однієї умови
 function hexOf(c, live = true) {
   if (typeof c !== 'object') return hexa(c);
+  if (c.f === 'c_temp') return tempHex(c, live);
   const h = el('span', 'hex not'); h.style.setProperty('--c', LOOK.not[0]); h.insertAdjacentHTML('beforeend', T('НЕ', 2));
   h.append(live ? slotEl(c) : el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); return h;
 }
@@ -138,11 +146,11 @@ function block(n, body) {
   if (n.body) {
     const top = el('div', 'bar'); top.append(ico(LOOK[n.f][1])); top.insertAdjacentHTML('beforeend', T(FN[n.f].t, 2));
     // віконце для умови (шестикутник)
-    top.append(slotEl(n)); b.append(top);
+    if (!FN[n.f].nocond) top.append(slotEl(n)); b.append(top);
     const inner = stack(n.body); inner.classList.add('inner'); if (!n.body.length) inner.append(el('div', 'empty'));
     b.append(inner);
     if (n.else) {   // друга половина: ІНАКШЕ
-      const mid = el('div', 'bar mid'); mid.innerHTML = T('ІНАКШЕ', 2); b.append(mid);
+      const mid = el('div', 'bar mid'); mid.innerHTML = T(n.f === 'or' ? 'АБО' : 'ІНАКШЕ', 2); b.append(mid);
       const in2 = stack(n.else); in2.classList.add('inner'); if (!n.else.length) in2.append(el('div', 'empty')); b.append(in2);
     }
     b.append(el('div', 'bar bot'));
@@ -176,7 +184,7 @@ function tapFn(id) {
     return;
   }
   if (f.cond) {   // умова: у порожнє віконце виділеної обгортки, інакше — нове ЯКЩО з нею
-    if (target && !target.c) { keep(); target.c = mkCond(id); if (id === 'not') target = target.c; render(); return; }
+    if (target && !target.c && !FN[target.f]?.nocond) { keep(); target.c = mkCond(id); if (id === 'not') target = target.c; render(); return; }
     const n = { f: 'if', c: mkCond(id), body: [] }; add(n); if (id === 'not') { target = n.c; render(); } return;
   }
   if (noNeed(id)) { say(`ПОТРІБЕН ${ACC_NAME[f.need]}`, '#ff7a64'); return; }
@@ -278,8 +286,8 @@ function fns() {
   const put = (id) => {
     const f = FN[id], b = el('div', 'blk pal' + (f.box ? ' c' : '') + (noNeed(id) ? ' off' : ''));
     b.style.setProperty('--c', LOOK[id][0]);
-    if (f.cond) { b.classList.add('hexwrap'); b.append(id === 'not' ? hexOf(mkCond(id), false) : hexa(id)); }
-    else if (f.box) { const top = el('div', 'bar'); top.append(ico(LOOK[id][1])); top.insertAdjacentHTML('beforeend', T(f.t, 2)); top.append(el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); b.append(top, el('div', 'inner mini')); if (f.two) { const mid = el('div', 'bar mid'); mid.innerHTML = T('ІНАКШЕ', 2); b.append(mid, el('div', 'inner mini')); } b.append(el('div', 'bar bot')); }
+    if (f.cond) { b.classList.add('hexwrap'); b.append(id === 'not' ? hexOf(mkCond(id), false) : id === 'c_temp' ? tempHex(null, false) : hexa(id)); }
+    else if (f.box) { const top = el('div', 'bar'); top.append(ico(LOOK[id][1])); top.insertAdjacentHTML('beforeend', T(f.t, 2)); if (!f.nocond) top.append(el('span', 'cslot', T('УМОВА', 2, '#ffffff88'))); b.append(top, el('div', 'inner mini')); if (f.two) { const mid = el('div', 'bar mid'); mid.innerHTML = T(id === 'or' ? 'АБО' : 'ІНАКШЕ', 2); b.append(mid, el('div', 'inner mini')); } b.append(el('div', 'bar bot')); }
     else face(id, b);
     if (noNeed(id)) b.append(img(A.icons[f.need], 1));
     if (!blockOpen(g, id)) { b.classList.add('locked'); const l = el('span', 'lock'); l.append(ico('lock'), img(A.blueprint, 2)); l.insertAdjacentHTML('beforeend', T(String(UNLOCK[id]), 2)); b.append(l); }
@@ -287,8 +295,8 @@ function fns() {
   };
   // скільки схем є: ними відкриваються закриті блоки (із замочком)
   const bl = el('div', 'fh bpline'); bl.append(img(A.blueprint, 2)); bl.insertAdjacentHTML('beforeend', T(`СХЕМ: ${g.bp}`, 2, '#cfe3ff')); box.append(bl);
-  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('ifelse'); put('until'); put('back');
-  head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_full', 'c_enemy', 'c_player', 'c_bot', 'c_res', 'c_obj', 'c_band']) put(id);
-  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_bot', 'go_res', 'go_pile', 'go_obj', 'go_band']) put(id);
+  head('КЕРУВАННЯ', '#ffab19'); put('if'); put('ifelse'); put('or'); put('until'); put('back');
+  head('УМОВИ', '#5cb1d6'); for (const id of ['not', 'c_full', 'c_temp', 'c_enemy', 'c_player', 'c_bot', 'c_res', 'c_obj', 'c_band']) put(id);
+  head('РУХ', '#4c97ff'); for (const id of ['go_enemy', 'go_player', 'go_bot', 'go_res', 'go_pile', 'go_obj', 'go_band', 'go_cold', 'go_hot']) put(id);
   head('ДІЇ', '#ff6680'); for (const id of ['attack', 'collect', 'heal', 'stun', 'build', 'boom']) put(id);
 }

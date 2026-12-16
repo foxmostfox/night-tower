@@ -15,33 +15,52 @@ function sprite(rows, pal) {
 }
 
 // ---------- підлога ----------
-// 0 — суха рожево-бура земля з тріщинами (центр), 1 — потріскана бруківка, 2 — оливкова трава (край, «зеленіє»)
+// 0 — зелена трава (центр), 1 — бура грязь з калюжами, 2 — пісок, 3 — сніг, 4 — базальт із лавою між каменями
 const T = 64;
-function dirtTile() {
-  const [c, x] = canvas(T, T); dot(x, '#8e6f68', 0, 0, T, T);
-  for (let i = 0; i < 160; i++) dot(x, rnd() < 0.5 ? '#866563' : '#8b6c66', rnd() * T | 0, rnd() * T | 0, 1 + (rnd() * 2 | 0), 1);
-  for (let i = 0; i < 40; i++) dot(x, '#977870', rnd() * T | 0, rnd() * T | 0);
-  // довгі навскісні тріщини, що переходять через край плитки
-  for (let k = 0; k < 3; k++) { let px = rnd() * T, py = rnd() * T; for (let s = 0; s < 70; s++) { dot(x, '#745454', ((px % T) + T) % T | 0, ((py % T) + T) % T | 0, 2, 1); px += 1; py += rnd() < 0.55 ? -1 : 0; if (rnd() < 0.06) py += 1; } }
+const wrap = (v) => ((v % T) + T) % T | 0;
+function mudTile() {
+  const [c, x] = canvas(T, T); dot(x, '#7a5a48', 0, 0, T, T);
+  for (let i = 0; i < 160; i++) dot(x, rnd() < 0.5 ? '#715240' : '#76563f', rnd() * T | 0, rnd() * T | 0, 1 + (rnd() * 2 | 0), 1);
+  for (let i = 0; i < 40; i++) dot(x, '#86654f', rnd() * T | 0, rnd() * T | 0);
+  // калюжі: темні плями з відблиском
+  for (let k = 0; k < 2; k++) { const px = rnd() * T, py = rnd() * T, w = 5 + rnd() * 5; for (let j = -3; j <= 3; j++) for (let i = -w; i <= w; i++) if ((i / w) ** 2 + (j / 3) ** 2 < 1) dot(x, '#5a4038', wrap(px + i), wrap(py + j)); dot(x, '#8a7068', wrap(px - w / 3), wrap(py - 1), 2, 1); }
+  // довгі сліди-борозни
+  for (let k = 0; k < 3; k++) { let px = rnd() * T, py = rnd() * T; for (let s = 0; s < 50; s++) { dot(x, '#5e4434', wrap(px), wrap(py), 2, 1); px += 1; py += rnd() < 0.5 ? -1 : 0; if (rnd() < 0.08) py += 1; } }
   return c;
 }
-function stoneTile() {
-  // бруківка: комірки навколо випадкових точок (з урахуванням того, що плитка повторюється)
-  const [c, x] = canvas(T, T), pts = []; for (let i = 0; i < 16; i++) pts.push([rnd() * T, rnd() * T]);
-  const near = (px, py) => { let a = 1e9, b = 1e9, id = 0; pts.forEach(([qx, qy], i) => { for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) { const d = Math.hypot(px - qx - ox, py - qy - oy); if (d < a) { b = a; a = d; id = i; } else if (d < b) b = d; } }); return [b - a, id]; };
-  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const [e, id] = near(i + 0.5, j + 0.5), up = near(i + 0.5, j - 1.5)[0]; let col = id % 3 === 0 ? '#79645f' : id % 3 === 1 ? '#76615c' : '#7c6762'; if (e < 1.6) col = '#5a4646'; else if (up < 1.6) col = '#685251'; else if (rnd() < 0.03) col = '#6c5754'; dot(x, col, i, j); }
+function sandTile() {
+  const [c, x] = canvas(T, T); dot(x, '#d2b47a', 0, 0, T, T);
+  for (let i = 0; i < 200; i++) dot(x, rnd() < 0.5 ? '#c8a96e' : '#dabd86', rnd() * T | 0, rnd() * T | 0);
+  // хвилясті брижі від вітру
+  for (let k = 0; k < 5; k++) { const py = rnd() * T, ph = rnd() * 6; for (let i = 0; i < T; i++) dot(x, '#b99a62', i, wrap(py + Math.round(Math.sin(i / 6 + ph) * 2))); }
+  for (let i = 0; i < 6; i++) dot(x, '#a88a58', rnd() * T | 0, rnd() * T | 0, 2, 1);   // камінці
+  return c;
+}
+function snowTile() {
+  const [c, x] = canvas(T, T); dot(x, '#e4edf2', 0, 0, T, T);
+  for (let i = 0; i < 160; i++) dot(x, rnd() < 0.5 ? '#d6e2ea' : '#eef5f8', rnd() * T | 0, rnd() * T | 0, 1 + (rnd() * 2 | 0), 1);
+  for (let k = 0; k < 4; k++) { const py = rnd() * T, ph = rnd() * 6; for (let i = 0; i < T; i++) if (rnd() < 0.7) dot(x, '#c6d4e0', i, wrap(py + Math.round(Math.sin(i / 8 + ph) * 3))); }
+  for (let i = 0; i < 18; i++) dot(x, '#ffffff', rnd() * T | 0, rnd() * T | 0);   // іскорки
   return c;
 }
 function grassTile() {
-  const [c, x] = canvas(T, T); dot(x, '#7f7b5c', 0, 0, T, T);
-  for (let i = 0; i < 90; i++) dot(x, rnd() < 0.5 ? '#767455' : '#7a7758', rnd() * T | 0, rnd() * T | 0, 2, 1);
-  for (let i = 0; i < 26; i++) { const px = rnd() * T | 0, py = rnd() * T | 0, h = 3 + (rnd() * 3 | 0); dot(x, '#66684a', px, py, 1, h); if (rnd() < 0.4) dot(x, '#6b6b4c', px + 1, py + 1, 1, h - 1); }
+  const [c, x] = canvas(T, T); dot(x, '#6f8a4a', 0, 0, T, T);
+  for (let i = 0; i < 120; i++) dot(x, rnd() < 0.5 ? '#668244' : '#78924f', rnd() * T | 0, rnd() * T | 0, 2, 1);
+  for (let i = 0; i < 40; i++) { const px = rnd() * T | 0, py = rnd() * T | 0, h = 2 + (rnd() * 3 | 0); dot(x, '#56733a', px, py, 1, h); if (rnd() < 0.5) dot(x, '#8aa45c', px + 1, py + 1, 1, h - 1); }
+  for (let i = 0; i < 5; i++) dot(x, rnd() < 0.5 ? '#e8d870' : '#e9eef0', rnd() * T | 0, rnd() * T | 0);   // квіточки
+  return c;
+}
+function stoneTile(cols = ['#79645f', '#76615c', '#7c6762', '#5a4646', '#685251', '#6c5754'], glow = null, N = 16) {
+  // бруківка: комірки навколо випадкових точок (з урахуванням того, що плитка повторюється)
+  const [c, x] = canvas(T, T), pts = []; for (let i = 0; i < N; i++) pts.push([rnd() * T, rnd() * T]);
+  const near = (px, py) => { let a = 1e9, b = 1e9, id = 0; pts.forEach(([qx, qy], i) => { for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) { const d = Math.hypot(px - qx - ox, py - qy - oy); if (d < a) { b = a; a = d; id = i; } else if (d < b) b = d; } }); return [b - a, id]; };
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const [e, id] = near(i + 0.5, j + 0.5), up = near(i + 0.5, j - 1.5)[0]; let col = cols[id % 3]; if (glow ? e < 1.1 : e < 1.6) col = glow ? (e < 0.5 ? glow[1] : glow[0]) : cols[3]; else if (up < 1.6) col = cols[4]; else if (rnd() < 0.03) col = cols[5]; dot(x, col, i, j); }
   return c;
 }
 export let floor = [];
 
 // ---------- роботи ----------
-export const bots = [];   // 0–2 — вороги, 3 — наш робот
+export const bots = [], own = {};   // bots — вороги за біомами, own — наш робот
 // білий силует — блимає, коли робота вдарили
 function flash(src) { const [c, x] = canvas(src.width, src.height); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; dot(x, '#fff', 0, 0, c.width, c.height); return c; }
 
@@ -97,9 +116,27 @@ function tree(kind) {
   const blob = (bx, by, r, cols) => { for (let j = -r - 1; j <= r + 1; j++) for (let i = -r - 1; i <= r + 1; i++) { const d = Math.hypot(i, j * 1.15); if (d <= r + 1 && d > r - 0.2) dot(x, K, bx + i, by + j); } for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j * 1.15); if (d <= r - 0.2) dot(x, j < -r / 3 ? cols[0] : j > r / 3 ? cols[2] : cols[1], bx + i, by + j); } };
   if (kind === 0) { for (const [a, b, e, f] of branches) { line(a, b, e, f, 3, K); } trunk(); for (const [a, b, e, f] of branches) line(a, b, e, f, 1, B); }
   else if (kind === 1) { for (const [a, b, e, f] of branches) line(a, b, e, f, 3, K); trunk(); for (const [a, b, e, f] of branches) line(a, b, e, f, 1, B); for (const [bx, by, r] of [[12, 21, 4], [36, 17, 5], [28, 8, 4]]) blob(bx, by, r, ['#87885c', '#717348', '#5c5e3a']); }
-  else { trunk(); for (const [bx, by, r] of [[15, 26, 9], [33, 24, 9], [24, 15, 11], [24, 28, 9]]) blob(bx, by, r, ['#94a862', '#7a8f4e', '#5f733c']); for (let i = 0; i < 14; i++) dot(x, '#a6ba72', 12 + (rnd() * 24 | 0), 8 + (rnd() * 18 | 0)); }
+  else { trunk(); for (const [bx, by, r] of [[15, 26, 9], [33, 24, 9], [24, 15, 11], [24, 28, 9]]) blob(bx, by, r, ['#94b85a', '#6f9a44', '#557a34']); for (let i = 0; i < 14; i++) dot(x, '#a8cc6e', 12 + (rnd() * 24 | 0), 8 + (rnd() * 18 | 0)); }
   return c;
 }
+// кактус для піску
+const cactus = () => sprite([
+  '.......kk.......', '......kgGk......', '......kggk......', '......kggk..kk..', '..kk..kggk.kgGk.', '.kgGk.kggk.kggk.', '.kggk.kggk.kggk.',
+  '.kggk.kggkkkggk.', '.kggkkkggggggk..', '..kgggggggkkk...', '...kkkkggk......', '......kggk......', '......kggk......', '......kggk......',
+  '......kggk......', '.....kkggkk.....', '....kyyyyyyk....', '.....kkkkkk.....'], { k: '#2a2426', g: '#5f8a44', G: '#8ab862', y: '#b99a62' });
+// ялинка зі снігом
+function fir() {
+  const W = 40, H = 58, [c, x] = canvas(W, H), K = '#1f2a2c';
+  dot(x, K, 17, 46, 6, 11); dot(x, '#5e4743', 18, 46, 4, 10);
+  for (const [top, w, h] of [[2, 8, 14], [12, 13, 16], [24, 18, 18]]) for (let j = 0; j < h; j++) { const r = Math.round(1 + (w - 1) * j / (h - 1)); dot(x, K, 20 - r - 1, top + j, 2 * r + 2, 1); dot(x, j < 3 ? '#f4fbff' : (j + r) % 4 === 0 ? '#e4f0f6' : j % 3 === 0 ? '#2f6a48' : '#3a7a52', 20 - r, top + j, 2 * r, 1); }
+  for (let i = 0; i < 10; i++) dot(x, '#f4fbff', 8 + (rnd() * 24 | 0), 14 + (rnd() * 26 | 0), 2, 1);
+  return c;
+}
+// базальтовий стовп із тріщиною лави
+const basalt = () => sprite([
+  '....kkkkkk......', '...kccccccbk....', '...kaaaaaabk....', '...kaaaoaabkkkk.', '...kaaoaaabkccbk', '...kaaoaaabkaabk', '...kaaaoaabkaabk',
+  '...kaaaoaabkaobk', '.kkkaaaaoabkaobk', 'kccbaaaaoabkaabk', 'kaabaaaaaobkaabk', 'kaabaaaaaobkaabk', 'kaobaaaaaabkaabk', 'kaobbbbbbbbbbbbk',
+  'kkkkkkkkkkkkkkkk'], { k: '#1c1618', a: '#7a6c70', b: '#564a4e', c: '#a09094', o: '#ffb43a' });
 export let trees = [];
 
 // ---------- дрібниці ----------
@@ -157,6 +194,7 @@ export let bench = null;
 export const arrow = sprite(['..k..', '.kwk.', 'kwwwk', '.kwk.', '.kwk.', '.kkk.'], { k: '#2a2426', w: '#f2e6c8' });
 
 // ---------- роботи-вороги: у кожному біомі свій, зовсім не схожий на робота гравця ----------
+let BIG;
 const FOES = [
   sprite([ // 1 біом — іржавий коробковий робот на двох ногах, одне червоне око, погнута антена
     '..........k...........',
@@ -203,7 +241,7 @@ const FOES = [
     '..kmk................kmk..',
     '..kk..................kk..',
   ], { k: '#1f2228', a: '#8a96a2', b: '#5f6b78', c: '#b8c4ce', m: '#4a525c', r: '#c0281c', R: '#ff6a50' }),
-  sprite([ // 3 біом — великий лісовий робот: мох і листя на голові, червоний візор, важкі кулаки
+  sprite(BIG = [ // 3 біом — великий лісовий робот: мох і листя на голові, червоний візор, важкі кулаки
     '.......kk..kkk..kk.........',
     '......kLLkkLLLkkLLk........',
     '.....kLlLLLlLLLlLLLk.......',
@@ -228,6 +266,10 @@ const FOES = [
     '.....kkkkkkk...kkkkkkk.....',
     '.....kbbbbbk...kbbbbbk.....',
   ], { k: '#262a20', a: '#6f7f4c', b: '#4f5c36', c: '#8fa064', m: '#6f767c', L: '#7fa04a', l: '#5c7a34', r: '#b8241a', R: '#ff6a4a' }),
+  // сніг — крижаний робот зі снігом на голові й синім візором
+  sprite(BIG, { k: '#1f2a36', a: '#a9c4d8', b: '#7f9db4', c: '#d8ecf6', m: '#5f7484', L: '#f4fbff', l: '#cfe3ef', r: '#1f5ac8', R: '#7fd0ff' }),
+  // лава — базальтовий робот, на голові й тілі світиться магма
+  sprite(BIG, { k: '#1c1618', a: '#4a3c40', b: '#30262a', c: '#66545a', m: '#3a3034', L: '#ff8a1a', l: '#ffcf4a', r: '#ff3a10', R: '#ffd04a' }),
 ];
 
 // ---------- наш робот (його збираємо на верстаку): кругле тіло, бірюзова лінза, антена-пружинка — за малюнком користувача ----------
@@ -351,6 +393,10 @@ export const blockIcons = {
   gear: sprite(['...k..k...', '..kykkyk..', '.kyyyyyyk.', 'kkyykkyykk', '.kyk..kyk.', '.kyk..kyk.', 'kkyykkyykk', '.kyyyyyyk.', '..kykkyk..', '...k..k...'], { k: K, y: '#ffffff' }),
   ask: sprite(['..kkkkk...', '.kwwwwwk..', 'kwwkkkwwk.', '.kk..kwwk.', '....kwwk..', '...kwwk...', '...kwwk...', '....kk....', '...kwwk...', '....kk....'], { k: K, w: '#ffffff' }),
   loop: sprite(['...kkkk.k.', '..kwwwwkwk', '.kwkkkkwwk', 'kwk..kwwwk', 'kwk...kkk.', 'kwk.......', 'kwk...kk..', '.kwkkkkwk.', '..kwwwwk..', '...kkkk...'], { k: K, w: '#ffffff' }),
+  dice: sprite(['kkkkkkkkk.', 'kwwwwwwwk.', 'kwkwwwkwk.', 'kwwwwwwwk.', 'kwwwkwwwk.', 'kwwwwwwwk.', 'kwkwwwkwk.', 'kwwwwwwwk.', 'kkkkkkkkk.', '..........'], { k: '#2a2426', w: '#ffffff' }),
+  snow: sprite(['....k.....', '.k..k..k..', '..k.k.k...', '...kwk....', 'kkkwwwkkk.', '...kwk....', '..k.k.k...', '.k..k..k..', '....k.....', '..........'], { k: '#cfefff', w: '#ffffff' }),
+  fire: sprite(['....k.....', '...kok....', '...kook...', '..kooook..', '.kooyyook.', '.koyyyyok.', '.koyyyyok.', '..kooook..', '...kkkk...', '..........'], { k: '#2a2426', o: '#ff6a1a', y: '#ffd04a' }),
+  temp: sprite(['...kkk....', '..kwwwk...', '..kwrwk...', '..kwrwk...', '..kwrwk...', '..kwrwk...', '.kwrrrwk..', '.kwrrrwk..', '..kkkkk...', '..........'], { k: '#2a2426', w: '#ffffff', r: '#ff4a3a' }),
   flag: sprite(['kk........', 'kgkkkk.kk.', 'kggggkkggk', 'kggggggggk', 'kggggggggk', 'kgkkggggk.', 'kk..kkkk..', 'kk........', 'kk........', 'kk........'], { k: K, g: '#59c059' }),
 };
 
@@ -359,8 +405,10 @@ export const icons = {};
 
 // усе, що потребує картинки користувача, — після її завантаження
 export async function load() {
-  seed = 7; trees = [0, 1, 2].map(tree); bench = makeBench(); pile = makeJunk(); floor = [0, 1, 2].map((b) => { if (b === 1) { const t = stoneTile(); return [t, t, t, t]; } return Array.from({ length: 4 }, () => (b === 0 ? dirtTile : grassTile)()); });   // бруківка одна й безшовна
-  for (const c of FOES) bots.push({ img: c, white: flash(c) }); bots.push({ img: OWN, white: flash(OWN) });   // 0–2 — вороги, 3 — наш робот
+  seed = 7; trees = [tree(2), tree(0), cactus(), fir(), basalt()]; bench = makeBench(); pile = makeJunk();
+  const lava = stoneTile(['#3e3438', '#3a3034', '#433a3e', '#2a2224', '#2e2628', '#352c30'], ['#ff6a1a', '#ffc040'], 7);   // базальт одна безшовна плитка
+  floor = [grassTile, mudTile, sandTile, snowTile].map((f) => Array.from({ length: 4 }, f)); floor.push([lava, lava, lava, lava]);
+  for (const c of FOES) bots.push({ img: c, white: flash(c) }); own.img = OWN; own.white = flash(OWN);   // вороги за біомами; наш робот окремо
   const im = new Image(); im.src = 'img/aks.png'; await im.decode();
   ['no', 'sword', 'kit', 'yes', 'bag', 'hat', 'cone'].forEach((k, i) => { const [c, x] = canvas(20, 21); x.drawImage(im, i * 20, 0, 20, 21, 0, 0, 20, 21); icons[k] = c; });
 }

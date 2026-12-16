@@ -1,13 +1,19 @@
 // Правила гри (без малювання): карта з 3 біомів-квадратів, гравець, роботи-вороги, метал, креслення, груди заліза.
 // Одиниця — «блок». Центр карти (0,0) — головний верстак.
 
-// біоми — квадрат у квадраті (слова користувача): 300×300, 600×600, 900×900
-export const HALF = [150, 300, 450];
+// біоми (слова користувача): у центрі трава, навколо грязь, потім пісок — квадрат у квадраті 300×300, 600×600, 900×900;
+// карта вища: над піском — сніг із ялинками, під піском — лава й базальт
+export const HALF = [150, 300, 450], EDGE = 750;
+export const BIOME = ['ТРАВА', 'ГРЯЗЬ', 'ПІСОК', 'СНІГ', 'ЛАВА'];
+// температура: угорі (сніг) холодно — 0, унизу (лава) гаряче — 100, у центрі 50
+export const tempAt = (y) => Math.round(Math.max(0, Math.min(100, 50 + 50 * y / EDGE)));
 // роботи в біомах (слова користувача): урон 1/5/10, ХП 100/150/200, скільки їх 10/20/30
 export const ROBO = [
   { name: 'ІРЖАВИЙ РОБОТ', dmg: 1, hp: 100, n: 10, val: 1 },
   { name: 'СТАЛЕВИЙ РОБОТ', dmg: 5, hp: 150, n: 20, val: 2 },
   { name: 'ЛІСОВИЙ РОБОТ', dmg: 10, hp: 200, n: 30, val: 3 },
+  { name: 'СНІГОВИЙ РОБОТ', dmg: 15, hp: 250, n: 20, val: 4 },
+  { name: 'ЛАВОВИЙ РОБОТ', dmg: 20, hp: 300, n: 20, val: 5 },
 ];
 export const NO_SPAWN = 60, SEE = 60;          // слова користувача: не з'являються ближче 60 до центру, помічають гравця за 60
 export const HIT = 10, HIT_R = 11, HIT_CD = 0.45; // Q б'є на 10 (слова користувача)
@@ -16,7 +22,7 @@ export const SPEED = 18, BOT_WALK = 6, BOT_RUN = 11;
 export const PICK_R = 12, BENCH_R = 16;
 export const REGEN = 0.35;                    // ХП відновлюється дуже повільно (слова користувача)
 export const BP_CHANCE = 0.25;                // креслення випадає з шансом 25% (слова користувача)
-export const PILES = [5, 7, 9];               // скільки груд заліза в кожному біомі
+export const PILES = [5, 7, 9, 6, 6];               // скільки груд заліза в кожному біомі
 const RESPAWN = 8;
 
 // ---------- наші роботи: їх збирають на верстаку й дають їм код ----------
@@ -42,7 +48,7 @@ const modsCost = (mods) => (mods || []).reduce((n, _, i) => n + slotCost(i), 0);
 const modN = (r, m) => (r.mods || []).filter((x) => x === m).length;   // скільки таких модулів у робота
 export const priceOf = (t) => ({ metal: COST_METAL + 5 * blocks(t.prog) + modsCost(t.mods), bp: 0 });
 // схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
-export const UNLOCK = { not: 2, ifelse: 2, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
+export const UNLOCK = { not: 2, ifelse: 2, or: 2, go_cold: 1, go_hot: 1, c_temp: 1, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
 export const isOpen = (g, id) => !UNLOCK[id] || g.open.includes(id);
 export function unlock(g, id) { if (isOpen(g, id)) return 'open'; if (g.bp < UNLOCK[id]) return 'poor'; g.bp -= UNLOCK[id]; g.open.push(id); return 'ok'; }
 // функції коду (список користувача)
@@ -54,10 +60,12 @@ export const FN = {
   c_full: { t: 'ВСЕ ХП', cond: true },   // у робота повне здоров'я (разом з «НЕ»: якщо не все ХП)
   c_player: { t: 'ГРАВЕЦЬ ПОРУЧ', cond: true },
   c_enemy: { t: 'ВОРОГ ПОРУЧ', cond: true },
-  not: { t: 'НЕ', cond: true },   // «НЕ [умова]» — усередину вставляється інша умова (просив користувач)
+  not: { t: 'НЕ', cond: true },
+  c_temp: { t: 'ТЕМПЕРАТУРА <', cond: true },   // «температура < 100 / 75 / 50 / 25» (просив користувач)   // «НЕ [умова]» — усередину вставляється інша умова (просив користувач)
   if: { t: 'ЯКЩО', box: true },
   until: { t: 'ПОКИ НЕ', box: true },
   ifelse: { t: 'ЯКЩО', box: true, two: true },   // ЯКЩО … ІНАКШЕ … (просив користувач)
+  or: { t: 'ВИПАДКОВО', box: true, two: true, nocond: true },   // … АБО … — робот навмання робить одне з двох (просив користувач)
   go_pile: { t: 'ЙТИ ДО ГОРИ СМІТТЯ' },
   go_obj: { t: "ЙТИ ДО ОБ'ЄКТА" },
   go_res: { t: 'ЙТИ ДО РЕСУРСУ' },
@@ -65,6 +73,8 @@ export const FN = {
   go_enemy: { t: 'ЙТИ ДО ВОРОГА' },
   go_bot: { t: 'ЙТИ ДО РОБОТА' },   // до найближчого нашого робота (просив користувач)
   go_band: { t: 'ЙТИ ДО БАНДУРИНИ' },
+  go_cold: { t: 'ЙТИ ДО ХОЛОДУ' },   // угору, до снігу
+  go_hot: { t: 'ЙТИ ДО ТЕПЛА' },     // униз, до лави
   attack: { t: 'АТАКА' },
   back: { t: 'ЗНОВУ З ПОЧАТКУ' },   // почати код спочатку (за описом користувача: «Restarts robot's program»)
   boom: { t: 'САМОЗНИЩЕННЯ' },
@@ -75,22 +85,26 @@ export const FN = {
 };
 export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0) + (x.else ? lines(x.else) : 0), 0);
 
-export const biomeOf = (x, y) => { const d = Math.max(Math.abs(x), Math.abs(y)); return d < HALF[0] ? 0 : d < HALF[1] ? 1 : 2; };
+export const biomeOf = (x, y) => { if (y <= -HALF[2]) return 3; if (y >= HALF[2]) return 4; const d = Math.max(Math.abs(x), Math.abs(y)); return d < HALF[0] ? 0 : d < HALF[1] ? 1 : 2; };
+// межі біому: для квадратів — сам квадрат, для снігу й лави — смуга над і під піском
+export const box = (b) => b < 3 ? { x0: -HALF[b], x1: HALF[b], y0: -HALF[b], y1: HALF[b] } : { x0: -HALF[2], x1: HALF[2], y0: b === 3 ? -EDGE : HALF[2], y1: b === 3 ? -HALF[2] : EDGE };
+const inBox = (b, p, m) => { const k = box(b); return { x: Math.max(k.x0 + m, Math.min(k.x1 - m, p.x)), y: Math.max(k.y0 + m, Math.min(k.y1 - m, p.y)) }; };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // випадкова точка в кільці біому b, не ближче NO_SPAWN до центру і (якщо дано) не ближче away до точки p
 export function spotIn(b, p = null, away = 0) {
   for (let i = 0; i < 200; i++) {
-    const h = HALF[b] - 6, x = rand(-h, h), y = rand(-h, h);
+    const k = box(b), x = rand(k.x0 + 6, k.x1 - 6), y = rand(k.y0 + 6, k.y1 - 6);
     if (biomeOf(x, y) !== b || Math.hypot(x, y) < NO_SPAWN) continue;
     if (p && Math.hypot(x - p.x, y - p.y) < away) continue;
     return { x, y };
   }
-  return { x: HALF[b] - 10, y: 0 };
+  const k = box(b); return { x: k.x1 - 10, y: b < 3 ? 0 : (k.y0 + k.y1) / 2 };
 }
 
 // дерева стоять завжди на тих самих місцях: у кожному біомі своє
-export const TREES = []; { let s = 11; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; for (let b = 0; b < 3; b++) for (let i = 0; i < [35, 80, 150][b]; i++) { const h = HALF[b] - 4; const x = (r() * 2 - 1) * h, y = (r() * 2 - 1) * h; if (biomeOf(x, y) === b && Math.hypot(x, y) > 26) TREES.push({ x, y, b }); } }
+// трава — зелені дерева, грязь — голі, пісок — кактуси, сніг — ялинки, лава — базальтові стовпи
+export const TREES = []; { let s = 11; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; for (let b = 0; b < 5; b++) for (let i = 0; i < [40, 80, 110, 160, 70][b]; i++) { const k = box(b), x = k.x0 + 4 + r() * (k.x1 - k.x0 - 8), y = k.y0 + 4 + r() * (k.y1 - k.y0 - 8); if (biomeOf(x, y) === b && Math.hypot(x, y) > 26) TREES.push({ x, y, b }); } }
 
 let nextId = 1;
 export function makeBot(b, at) {
@@ -106,7 +120,7 @@ export function newGame(save = null) {
     tpl: Array.from({ length: 10 }, (_, i) => save?.tpl?.[i] ?? null),
     open: [...(save?.open ?? [])],   // відкриті за схеми блоки   // 10 шаблонів, у новій грі порожні (слова користувача)
   };
-  for (let b = 0; b < 3; b++) {
+  for (let b = 0; b < ROBO.length; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
     for (let i = 0; i < PILES[b]; i++) g.piles.push(makePile(b));
   }
@@ -115,7 +129,7 @@ export function newGame(save = null) {
 }
 
 // гора сміття: 6–10 шматків (далі від центру — більше), серед них 1 схема (у 3 біомі — 2); вибрав усе — за 20 с з'являється нова
-function makePile(b, p = null) { const s = spotIn(b, p, 50), n = 6 + Math.floor(Math.random() * 5) + b * 2; return { b, x: s.x, y: s.y, left: n, max: n, bp: b === 2 ? 2 : 1 }; }
+function makePile(b, p = null) { const s = spotIn(b, p, 50), n = 6 + Math.floor(Math.random() * 5) + b * 2; return { b, x: s.x, y: s.y, left: n, max: n, bp: b >= 2 ? 2 : 1 }; }
 // один шматок з гори: метал або схема (схеми розкидані серед шматків)
 function dig(q) { const isBp = q.bp > 0 && Math.random() < q.bp / q.left; q.left--; if (isBp) q.bp--; return isBp ? 'bp' : 'metal'; }
 
@@ -127,7 +141,7 @@ export function step(g, dt, input = {}) {
   // гравець
   let mx = input.mx || 0, my = input.my || 0; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
   p.moving = l > 0.05; if (p.moving) { p.x += mx * SPEED * dt; p.y += my * SPEED * dt; p.walk += dt * 9; if (Math.abs(mx) > 0.2) p.face = Math.sign(mx); }
-  const lim = HALF[2] - 4; p.x = Math.max(-lim, Math.min(lim, p.x)); p.y = Math.max(-lim, Math.min(lim, p.y));
+  const lim = HALF[2] - 4; p.x = Math.max(-lim, Math.min(lim, p.x)); p.y = Math.max(4 - EDGE, Math.min(EDGE - 4, p.y));
   p.cd = Math.max(0, p.cd - dt); p.hurt = Math.max(0, p.hurt - dt);
   if (p.hp < p.max) p.hp = Math.min(p.max, p.hp + REGEN * dt);
   if (input.hit && p.cd <= 0) hit(g);
@@ -161,7 +175,7 @@ function bot(g, o, dt) {
   let tx, ty, sp;
   if (o.chase) { tx = p.x; ty = p.y; sp = BOT_RUN; }
   else {
-    if ((o.think -= dt) <= 0 || !o.to) { o.think = rand(2, 5); const h = HALF[o.b] - 6; let s = { x: o.x + rand(-40, 40), y: o.y + rand(-40, 40) }; s.x = Math.max(-h, Math.min(h, s.x)); s.y = Math.max(-h, Math.min(h, s.y)); o.to = biomeOf(s.x, s.y) === o.b && Math.hypot(s.x, s.y) > NO_SPAWN * 0.8 ? s : null; }
+    if ((o.think -= dt) <= 0 || !o.to) { o.think = rand(2, 5); const s = inBox(o.b, { x: o.x + rand(-40, 40), y: o.y + rand(-40, 40) }, 6); o.to = biomeOf(s.x, s.y) === o.b && Math.hypot(s.x, s.y) > NO_SPAWN * 0.8 ? s : null; }
     if (o.to && Math.random() < 0.6) { tx = o.to.x; ty = o.to.y; sp = BOT_WALK; }
   }
   o.moving = false;
@@ -235,6 +249,7 @@ function* run(r, body) {
   for (const n of body) {
     if (n.f === 'if') { if (r.check(n.c)) yield* run(r, n.body); }
     else if (n.f === 'ifelse') { yield* run(r, r.check(n.c) ? n.body : n.else || []); }
+    else if (n.f === 'or') { yield* run(r, Math.random() < 0.5 ? n.body : n.else || []); }   // навмання одне з двох
     else if (n.f === 'until') { while (!r.check(n.c)) { const a = r.acts; yield* run(r, n.body); if (r.acts === a) yield 'idle'; } }
     else { r.acts++; yield n; }
   }
@@ -249,6 +264,8 @@ function look(g, r, what, R) {
   if (what === 'enemy') return nearest(g.bots, r, R);
   if (what === 'bot') return nearest(g.mine, r, R, (m) => m !== r);
   // бандурина — це верстак; об'єкт — усе, крім гравця (слова користувача): купи, верстак, роботи, метал, дерева
+  // холод — угору, тепло — униз (до краю карти)
+  if (what === 'cold' || what === 'hot') return { x: r.x, y: Math.max(6 - EDGE, Math.min(EDGE - 6, r.y + (what === 'cold' ? -30 : 30))) };
   if (what === 'band') return Math.hypot(r.x, r.y - 4) < R ? BENCH : null;
   if (what === 'obj') return nearest([...g.piles.filter((q) => q.left > 0), BENCH, ...g.bots, ...g.mine.filter((m) => m !== r), ...g.items.filter((it) => !it.fly), ...TREES], r, R);
   return null;
@@ -257,7 +274,7 @@ const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1 };
 function own(g, r, dt) {
   r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
   // умова: назва (c_enemy…) або { f: 'not', c: умова всередині }; порожнє «НЕ» — як у Scratch, правда
-  r.check = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !r.check(c.c) : false) : c === 'c_full' ? r.hp >= r.max : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
+  r.check = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !r.check(c.c) : c.f === 'c_temp' ? tempAt(r.y) < c.n : false) : c === 'c_full' ? r.hp >= r.max : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
   r.bcd = Math.max(0, (r.bcd || 0) - dt);
   if (Math.hypot(r.x, r.y - 4) < NEAR + 6) unload(g, r);   // «бандурина поруч» — мішечок вивантажується сам
   if (r.busy <= 0) start(g, r);

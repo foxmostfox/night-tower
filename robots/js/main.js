@@ -1,6 +1,6 @@
 // Малювання, керування й екран гри. Правила — у game.js, картинки — в art.js.
 import * as A from './art.js';
-import { newGame, step, scrap, biomeOf, HALF, ROBO, BENCH_R, PICK_R, TREES } from './game.js';
+import { newGame, step, scrap, biomeOf, HALF, EDGE, box, tempAt, ROBO, BENCH_R, PICK_R, TREES } from './game.js';
 import * as Bench from './bench.js';
 import { pixelText, glyphs } from './font.js';
 
@@ -39,13 +39,14 @@ function draw(dt) {
   const sx = (x) => Math.round(x * A.PX - cx), sy = (y) => Math.round(y * A.PX - cy);
   // за краєм карти — темна безодня
   lx.fillStyle = '#3a3034'; lx.fillRect(0, 0, W, H);
-  // підлога: трава всюди, бруківка в середньому квадраті, суха земля в центрі
-  for (let b = 2; b >= 0; b--) {
-    const e = HALF[b] * A.PX, x0 = Math.max(-e, cx), y0 = Math.max(-e, cy), x1 = Math.min(e, cx + W), y1 = Math.min(e, cy + H); if (x1 <= x0 || y1 <= y0) continue;
+  // підлога: сніг угорі, лава внизу, далі пісок, грязь і трава в центрі
+  for (const b of [3, 4, 2, 1, 0]) {
+    const k = box(b), X0 = k.x0 * A.PX, Y0 = k.y0 * A.PX, X1 = k.x1 * A.PX, Y1 = k.y1 * A.PX;
+    const x0 = Math.max(X0, cx), y0 = Math.max(Y0, cy), x1 = Math.min(X1, cx + W), y1 = Math.min(Y1, cy + H); if (x1 <= x0 || y1 <= y0) continue;
     lx.save(); lx.beginPath(); lx.rect(x0 - cx, y0 - cy, x1 - x0, y1 - y0); lx.clip();
     for (let ty = Math.floor(y0 / 64); ty * 64 < y1; ty++) for (let tx = Math.floor(x0 / 64); tx * 64 < x1; tx++) lx.drawImage(A.floor[b][((tx * 73856093) ^ (ty * 19349663)) >>> 0 & 3], tx * 64 - cx, ty * 64 - cy);
     lx.restore();
-    lx.strokeStyle = b === 2 ? '#2a2426' : '#4a3a3a'; lx.lineWidth = 2; lx.strokeRect(-e - cx, -e - cy, 2 * e, 2 * e);
+    lx.strokeStyle = b >= 2 ? '#2a2426' : '#4a3a3a'; lx.lineWidth = 2; lx.strokeRect(X0 - cx, Y0 - cy, X1 - X0, Y1 - Y0);
   }
   // усе, що стоїть, — по черзі згори вниз
   const list = [];
@@ -91,16 +92,17 @@ function ui() {
   const p = g.p, hp = Math.ceil(Math.max(0, p.hp));
   if (hp !== hud.hp) { hud.hp = hp; $('hp').style.setProperty('--v', hp / p.max * 100 + '%'); $('hp').classList.toggle('low', hp <= 25); $('hpt').innerHTML = pixelText(`ХП ${hp}`, 2); }
   for (const k of ['metal', 'bp', 'made']) if (g[k] !== hud[k]) { hud[k] = g[k]; $(k).innerHTML = pixelText(String(g[k]), 2); }
+  const t = tempAt(p.y); if (t !== hud.temp) { hud.temp = t; $('temp').innerHTML = pixelText(`${t}`, 2, t < 25 ? '#9cdcff' : t > 75 ? '#ffb070' : '#fff'); }   // температура там, де стоїш
   $('b-use').hidden = !(TOUCH && Math.hypot(p.x, p.y) < BENCH_R);
 }
 // ---------- мінімапа вгорі справа: де твої роботи (слова користувача) ----------
 let miniT = 0;
 function mini(dt) {
   if ((miniT -= dt) > 0) return; miniT = 0.2;
-  const c = $('mini'), x = c.getContext('2d'), N = c.width, k = N / (HALF[2] * 2), X = (v) => (v + HALF[2]) * k;
-  // біоми: що далі від центру, то зеленіше
-  for (const [b, col] of [[2, '#4f7a3e'], [1, '#7d8a5e'], [0, '#8a8f94']]) { const h = HALF[b]; x.fillStyle = col; x.fillRect(X(-h), X(-h), h * 2 * k, h * 2 * k); }
-  const dot = (o, col, r) => { x.fillStyle = col; x.fillRect(Math.round(X(o.x) - r / 2), Math.round(X(o.y) - r / 2), r, r); };
+  const c = $('mini'), x = c.getContext('2d'), k = c.width / (HALF[2] * 2), X = (v) => (v + HALF[2]) * k, Y = (v) => (v + EDGE) * k;
+  // біоми: сніг, лава, пісок, грязь, трава
+  for (const [b, col] of [[3, '#e4edf2'], [4, '#4a3236'], [2, '#d2b47a'], [1, '#7a5a48'], [0, '#6f8a4a']]) { const q = box(b); x.fillStyle = col; x.fillRect(X(q.x0), Y(q.y0), (q.x1 - q.x0) * k, (q.y1 - q.y0) * k); }
+  const dot = (o, col, r) => { x.fillStyle = col; x.fillRect(Math.round(X(o.x) - r / 2), Math.round(Y(o.y) - r / 2), r, r); };
   for (const q of g.piles) if (q.left > 0) dot(q, '#a8633f', 2);
   for (const o of g.bots) dot(o, '#e0503a', 2);
   dot({ x: 0, y: 4 }, '#ffd23a', 4);                                  // бандурина
@@ -182,7 +184,7 @@ function frame(t) {
 async function start() {
   await A.load();
   const s = load(); g = newGame(s); if (s && Number.isFinite(s.x)) { g.p.x = s.x; g.p.y = s.y; }
-  $('i-metal').innerHTML = icon(A.metal, 3); $('i-bp').innerHTML = icon(A.blueprint, 3); $('i-made').innerHTML = icon(A.bots[3].img, 1);
+  $('i-metal').innerHTML = icon(A.metal, 3); $('i-bp').innerHTML = icon(A.blueprint, 3); $('i-made').innerHTML = icon(A.own.img, 1); $('i-temp').innerHTML = icon(A.blockIcons.temp, 3);
   $('title').innerHTML = pixelText('ЗАЛІЗНІ\nРОБОТИ', 5, '#ffe08a'); $('play').innerHTML = pixelText('ГРАТИ', 3);
   $('help').innerHTML = TOUCH ? pixelText('ЛІВОЮ ЧАСТИНОЮ ЕКРАНА - ХОДИТИ', 2, '#d8cfc8') : pixelText('WASD - ХОДИТИ   Q - БИТИ\nПРОБІЛ - ЗІБРАТИ   E - ВЕРСТАК', 2, '#d8cfc8');
   $('b-hit').innerHTML = pixelText('БИТИ', 2); $('b-pick').innerHTML = pixelText('ЗІБРАТИ', 2); $('b-use').innerHTML = pixelText('ВЕРСТАК', 2);
