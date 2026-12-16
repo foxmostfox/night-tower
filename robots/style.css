@@ -234,3 +234,8 @@ body.touch #b-spire { bottom: auto; top: calc(10px + env(safe-area-inset-top)); 
 #r-sbp[hidden] { display: none; }
 #b-code[hidden] { display: none !important; }
 .slot.locked .pic { opacity: .45; }
+#r-junk[hidden] { display: none; }
+/* кнопка бар'єра — як у шпиля, але над нею (щоб обидві влазили) */
+#b-wall { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); display: none; border: 3px solid #2a2426; background: #9a6a44; padding: 10px 14px; box-shadow: 0 4px 0 #2a2426; cursor: pointer; z-index: 3; }
+body.play #b-wall:not([hidden]) { display: block; }
+body.touch #b-wall { bottom: auto; left: auto; right: calc(8px + env(safe-area-inset-right)); transform: none; top: calc(172px + env(safe-area-inset-top)); }   /* на телефоні — праворуч під мінімапою, щоб не закривати лічильники */
