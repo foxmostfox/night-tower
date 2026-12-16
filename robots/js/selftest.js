@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
+import { spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -192,5 +192,20 @@ export async function run({ setG }) {
     const sv = JSON.parse(JSON.stringify({ metal: 1, tpl: G.tpl, mine: G.mine.map((x) => ({ name: x.name, prog: x.prog, acc: x.acc, x: x.x, y: x.y, hp: x.hp, bag: x.bag })) }));
     const G2 = newGame(sv); ok('шаблони й роботи зберігаються', G2.tpl[0]?.name === 'БІЄЦЬ' && G2.mine.length === G.mine.length && G2.mine.every((x) => x.gen));
   }
+  // добрий робот із зеленим оком: раз на ~2 хв у пустелі, продає 1 особливу схему за 100 металу + 5 схем
+  { const T = newGame(), go = (t, inp = {}) => { for (let i = 0; i < t * 20; i++) { T.bots.length = 0; T.p.hp = 100; step(T, 0.05, inp); } };
+    ok('добрий робот: на старті його нема, прийде за 1–2 хв', !T.trader && T.traderT >= 60 && T.traderT <= 120, Math.round(T.traderT));
+    T.traderT = 0.01; go(0.1); const tr = T.trader;
+    ok('добрий робот з’являється в пустелі', !!tr && biomeOf(tr.x, tr.y) === 2, tr && [Math.round(tr.x), Math.round(tr.y)]);
+    let inDesert = true; for (let i = 0; i < 300; i++) { go(0.1); if (T.trader && biomeOf(T.trader.x, T.trader.y) !== 2) inDesert = false; }
+    ok('гуляє тільки пустелею', inDesert && !!T.trader);
+    T.p.x = T.trader.x + 40; T.p.y = T.trader.y; ok('здалеку купити не можна', buy(T) === 'far');
+    T.p.x = T.trader.x + 6; T.p.y = T.trader.y; T.metal = 99; T.bp = 9; ok('мало металу — не продає й нічого не бере', buy(T) === 'poor' && T.metal === 99 && T.bp === 9 && T.sbp === 0);
+    T.metal = 120; T.bp = 6; T.events.length = 0; go(0.05, { use: true }); T.p.x = T.trader.x + 6; T.p.y = T.trader.y;
+    ok('E поруч — купив за 100 металу + 5 схем', T.sbp === 1 && T.metal === 20 && T.bp === 1 && T.trader.sold, [T.sbp, T.metal, T.bp]);
+    T.metal = 500; T.bp = 50; ok('друга схема за зустріч — ні', buy(T) === 'sold' && T.sbp === 1 && T.metal === 500);
+    go(5); ok('після покупки скоро йде, наступний — за 1,5–2,5 хв', !T.trader && T.traderT >= 85 && T.traderT <= 150, Math.round(T.traderT));
+    spawnTrader(T); go(TRADER.stay - 1); const still = !!T.trader; go(2); ok('без покупки гуляє хвилину й іде', still && !T.trader);
+    ok('особливі схеми зберігаються', newGame({ sbp: 2 }).sbp === 2 && newGame().sbp === 0); void nearTrader; }
   out.push('ГОТОВО');
 }

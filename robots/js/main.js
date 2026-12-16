@@ -1,6 +1,6 @@
 // Малювання, керування й екран гри. Правила — у game.js, картинки — в art.js.
 import * as A from './art.js';
-import { newGame, step, scrap, placeSpire, SPIRE_GAP, biomeOf, HALF, EDGE, box, tempAt, ROBO, BENCH_R, PICK_R, TREES } from './game.js';
+import { newGame, step, scrap, placeSpire, SPIRE_GAP, biomeOf, HALF, EDGE, box, tempAt, ROBO, BENCH_R, PICK_R, TREES, TRADER, nearTrader } from './game.js';
 import * as Bench from './bench.js';
 import { pixelText, glyphs } from './font.js';
 
@@ -10,7 +10,7 @@ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disabl
 const $ = (id) => document.getElementById(id);
 const KEY = 'rb_save_v1', load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 let g = null, running = false, saveT = 0;
-const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y), tpl: g.tpl, open: g.open, stpl: g.stpl, sinv: g.sinv, towers: g.towers.map((s) => ({ name: s.name, prog: s.prog, x: Math.round(s.x), y: Math.round(s.y), hp: Math.ceil(s.hp) })), mine: g.mine.map((r) => ({ name: r.name, prog: r.prog, acc: r.acc, mods: r.mods, x: Math.round(r.x), y: Math.round(r.y), hp: Math.ceil(r.hp), bag: r.bag, bagBp: r.bagBp })) })); } catch { /* */ } };
+const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y), tpl: g.tpl, open: g.open, stpl: g.stpl, sinv: g.sinv, sbp: g.sbp, towers: g.towers.map((s) => ({ name: s.name, prog: s.prog, x: Math.round(s.x), y: Math.round(s.y), hp: Math.ceil(s.hp) })), mine: g.mine.map((r) => ({ name: r.name, prog: r.prog, acc: r.acc, mods: r.mods, x: Math.round(r.x), y: Math.round(r.y), hp: Math.ceil(r.hp), bag: r.bag, bagBp: r.bagBp })) })); } catch { /* */ } };
 
 // ---------- полотно ----------
 const cv = $('scene'), ctx = cv.getContext('2d'), low = document.createElement('canvas'), lx = low.getContext('2d');
@@ -58,6 +58,7 @@ function draw(dt) {
   for (const o of g.bots) if (vis(o.x, o.y)) list.push([o.y, () => drawBot(o, sx(o.x), sy(o.y))]);
   for (const r of g.mine) if (vis(r.x, r.y)) list.push([r.y, () => drawBot(r, sx(r.x), sy(r.y))]);
   for (const s of g.towers) if (vis(s.x, s.y, 90)) list.push([s.y, () => drawTower(s, sx(s.x), sy(s.y))]);
+  if (g.trader && vis(g.trader.x, g.trader.y)) list.push([g.trader.y, () => drawTrader(g.trader, sx(g.trader.x), sy(g.trader.y))]);
   list.push([p.y, () => drawPlayer(sx(p.x), sy(p.y))]);
   list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
   // стрілка до верстака, коли він далеко
@@ -89,6 +90,14 @@ function drawTower(s, x, y) {
   const w = 28, k = Math.max(0, s.hp / s.max), top = y - img.height - 6; lx.fillStyle = '#2a2426'; lx.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); lx.fillStyle = '#4a3a3a'; lx.fillRect(x - w / 2, top, w, 3); lx.fillStyle = '#62d04a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 3);
   if (s === hoverBot || TOUCH) text(s.name, x, top - 9, '#7fe3d6');
 }
+// добрий робот: ходить пустелею; коли ти поруч — показує, що продає
+function drawTrader(t, x, y) {
+  const s = A.trader, bob = t.moving ? Math.round(Math.abs(Math.sin(t.walk))) : 0;
+  shadow(x, y, 10); lx.save(); lx.translate(x, y - bob); if (t.face < 0) lx.scale(-1, 1); lx.drawImage(s, -(s.width >> 1), -s.height + 1); lx.restore();
+  const top = y - s.height - 8;
+  if (t.sold) text('ДЯКУЮ!', x, top, '#d8e85a');
+  else if (nearTrader(g)) { text(`${TOUCH ? '' : 'E - '}ОСОБЛИВА СХЕМА`, x, top - 9, '#d8e85a'); text(`${TRADER.metal} МЕТАЛУ + ${TRADER.bp} СХЕМ`, x, top, '#fff'); }
+}
 function drawPlayer(x, y) {
   const p = g.p, s = A.player, bob = p.moving ? Math.round(Math.abs(Math.sin(p.walk))) : 0;
   shadow(x, y, 8); lx.save(); lx.translate(x, y - bob); if (p.face < 0) lx.scale(-1, 1); lx.drawImage(s, -(s.width >> 1), -s.height + 1);
@@ -99,13 +108,15 @@ function drawPlayer(x, y) {
 
 // ---------- екран: ХП угорі зліва, під ним метал, креслення й роботи ----------
 const icon = (c, k = 2) => { const [w, h] = [c.width * k, c.height * k], q = document.createElement('canvas'); q.width = w; q.height = h; const x = q.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, w, h); return `<img alt="" src="${q.toDataURL()}" style="width:${w}px;height:${h}px">`; };
-const hud = { hp: -1, metal: -1, bp: -1, made: -1 };
+const hud = { hp: -1, metal: -1, bp: -1, made: -1, sbp: -1 };
 function ui() {
   const p = g.p, hp = Math.ceil(Math.max(0, p.hp));
   if (hp !== hud.hp) { hud.hp = hp; $('hp').style.setProperty('--v', hp / p.max * 100 + '%'); $('hp').classList.toggle('low', hp <= 25); $('hpt').innerHTML = pixelText(`ХП ${hp}`, 2); }
   for (const k of ['metal', 'bp', 'made']) if (g[k] !== hud[k]) { hud[k] = g[k]; $(k).innerHTML = pixelText(String(g[k]), 2); }
   const t = tempAt(p.y); if (t !== hud.temp) { hud.temp = t; $('temp').innerHTML = pixelText(`${t}`, 2, t < 25 ? '#9cdcff' : t > 75 ? '#ffb070' : '#fff'); }   // температура там, де стоїш
-  $('b-use').hidden = !(TOUCH && Math.hypot(p.x, p.y) < BENCH_R);
+  const nt = nearTrader(g); $('b-use').hidden = !(TOUCH && (nt || Math.hypot(p.x, p.y) < BENCH_R));
+  if (nt !== hud.nt) { hud.nt = nt; $('b-use').innerHTML = pixelText(nt ? 'КУПИТИ' : 'ВЕРСТАК', 2); }
+  if (g.sbp !== hud.sbp) { hud.sbp = g.sbp; $('r-sbp').hidden = !g.sbp; $('sbp').innerHTML = pixelText(String(g.sbp), 2, '#ffe08a'); }   // особливі схеми — видно, коли є хоч одна
   const n = g.sinv.length; if (n !== hud.sinv) { hud.sinv = n; $('b-spire').hidden = !n; $('b-spire').innerHTML = pixelText(`${TOUCH ? '' : 'F - '}ПОСТАВИТИ ШПИЛЬ${n > 1 ? ': ' + n : ''}`, 2); }
 }
 // ---------- мінімапа вгорі справа: де твої роботи (слова користувача) ----------
@@ -121,6 +132,7 @@ function mini(dt) {
   dot({ x: 0, y: 4 }, '#ffd23a', 4);                                  // бандурина
   for (const s of g.towers) { dot(s, '#2a2426', 6); dot(s, '#e8fff8', 4); }   // шпилі
   for (const r of g.mine) { dot(r, '#2a2426', 5); dot(r, '#7fe3d6', 3); }   // твої роботи — найпомітніші
+  if (g.trader) { dot(g.trader, '#2a2426', 6); dot(g.trader, '#d8e85a', 4); }   // добрий робот
   dot(g.p, '#2a2426', 6); dot(g.p, '#c77dff', 4);                     // ти
 }
 let toastT = 0; const toast = (t, col = '#fff') => { const e = $('toast'); e.innerHTML = pixelText(t, 2, col); e.classList.add('on'); toastT = 2; };
@@ -184,6 +196,11 @@ function events() {
     else if (e.t === 'pull') pop('ГАЙКИ, СЮДИ!', e.x, e.y - 12, '#c9e2dd');
     else if (e.t === 'stake') pop('+' + e.v, e.x, e.y - 12, e.kind === 'metal' ? '#dfe4ea' : '#9cc8ff');
     else if (e.t === 'make') pop('+ГАЙКА', e.x, e.y - 12, '#dfe4ea');
+    else if (e.t === 'trader') toast("У ПУСТЕЛІ З'ЯВИВСЯ ДОБРИЙ РОБОТ!", '#d8e85a');
+    else if (e.t === 'tgone') pop('БУВАЙ!', e.x, e.y - 8, '#d8e85a');
+    else if (e.t === 'tpoor') toast(`ТРЕБА ${TRADER.metal} МЕТАЛУ Й ${TRADER.bp} СХЕМ`, '#ff7a64');
+    else if (e.t === 'tsold') pop('СХЕМ БІЛЬШЕ НЕМА', e.x, e.y - 8, '#ffe08a');
+    else if (e.t === 'tbuy') toast('ОСОБЛИВА СХЕМА ТВОЯ!', '#d8e85a');
     else if (e.t === 'nut') pop('ГАЙКА ОЖИЛА!', e.x, e.y - 6, '#ff7a64');
     else if (e.t === 'aura' && e.n) pop('+' + (e.v || 5) + ' ХП', e.x, e.y - 6, '#a6f08a');
     else if (e.t === 'unload') pop('+' + e.v, e.x, e.y - 6, '#dfe4ea');
@@ -211,7 +228,7 @@ function frame(t) {
 async function start() {
   await A.load();
   const s = load(); g = newGame(s); if (s && Number.isFinite(s.x)) { g.p.x = s.x; g.p.y = s.y; }
-  $('i-metal').innerHTML = icon(A.metal, 3); $('i-bp').innerHTML = icon(A.blueprint, 3); $('i-made').innerHTML = icon(A.own.img, 1); $('i-temp').innerHTML = icon(A.blockIcons.temp, 3);
+  $('i-metal').innerHTML = icon(A.metal, 3); $('i-bp').innerHTML = icon(A.blueprint, 3); $('i-made').innerHTML = icon(A.own.img, 1); $('i-temp').innerHTML = icon(A.blockIcons.temp, 3); $('i-sbp').innerHTML = icon(A.sblueprint, 3);
   $('title').innerHTML = pixelText('ЗАЛІЗНІ\nРОБОТИ', 5, '#ffe08a'); $('play').innerHTML = pixelText('ГРАТИ', 3);
   $('help').innerHTML = TOUCH ? pixelText('ЛІВОЮ ЧАСТИНОЮ ЕКРАНА - ХОДИТИ', 2, '#d8cfc8') : pixelText('WASD - ХОДИТИ   Q - БИТИ\nПРОБІЛ - ЗІБРАТИ   E - ВЕРСТАК', 2, '#d8cfc8');
   $('b-hit').innerHTML = pixelText('БИТИ', 2); $('b-pick').innerHTML = pixelText('ЗІБРАТИ', 2); $('b-use').innerHTML = pixelText('ВЕРСТАК', 2);

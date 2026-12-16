@@ -52,6 +52,8 @@ const modN = (r, m) => (r.mods || []).filter((x) => x === m).length;   // скі
 export const priceOf = (t) => ({ metal: (t.spire ? SPIRE_COST : COST_METAL + modsCost(t.mods)) + 5 * blocks(t.prog), bp: 0 });
 // ---------- ШПИЛІ (ідея користувача): окремий розділ у бандурині; ставиш там, де стоїш; між шпилями щонайменше 60 ----------
 // коштує 100 + по 5 за блок, має 300 ХП (вороги можуть зламати), програмується, як робот, але не ходить
+// ---------- ДОБРИЙ РОБОТ із зеленим оком (ідея користувача): десь раз на 2 хв гуляє пустелею хвилину; продає 1 особливу схему за 100 металу + 5 схем ----------
+export const TRADER = { metal: 100, bp: 5, every: [90, 150], stay: 60, r: 14, walk: 5 };
 export const SPIRE_COST = 100, SPIRE_GAP = 60, SPIRE_HP = 300, SPIRE_R = 24, SPIRE_SLOTS = 5, LURE_R = 100, PULL_R = 50, LURE_T = 6;
 // схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
 export const UNLOCK = { not: 2, ifelse: 2, or: 2, go_cold: 1, go_hot: 1, c_temp: 1, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
@@ -131,7 +133,9 @@ export function newGame(save = null) {
     open: [...(save?.open ?? [])],
     stpl: Array.from({ length: SPIRE_SLOTS }, (_, i) => save?.stpl?.[i] ?? null),   // шаблони шпилів
     sinv: [...(save?.sinv ?? [])],   // збудовані шпилі, які ще треба поставити
-    towers: [],   // відкриті за схеми блоки   // 10 шаблонів, у новій грі порожні (слова користувача)
+    towers: [],
+    sbp: save?.sbp ?? 0,   // особливі схеми
+    trader: null, traderT: 60 + Math.random() * 60,   // перший добрий робот — через 1–2 хв
   };
   for (let b = 0; b < ROBO.length; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
@@ -160,7 +164,8 @@ export function step(g, dt, input = {}) {
   if (p.hp < p.max) p.hp = Math.min(p.max, p.hp + REGEN * dt);
   if (input.hit && p.cd <= 0) hit(g);
   if (input.pick) pick(g);
-  if (input.use) { if (Math.hypot(p.x, p.y) < BENCH_R) say(g, 'bench'); else say(g, 'far'); }
+  trader(g, dt);
+  if (input.use) { if (nearTrader(g)) buy(g); else if (Math.hypot(p.x, p.y) < BENCH_R) say(g, 'bench'); else say(g, 'far'); }
 
   // роботи
   for (const o of g.bots) bot(g, o, dt);
@@ -184,6 +189,27 @@ export function step(g, dt, input = {}) {
   for (const q of g.piles) if (q.left <= 0 && (q.back = (q.back ?? 20) - dt) <= 0) Object.assign(q, makePile(q.b, p), { back: undefined });
   // загинув — знову біля верстака (усе зібране лишається)
   if (p.hp <= 0) { p.hp = p.max; p.x = 0; p.y = 24; for (const o of g.bots) o.chase = false; say(g, 'dead'); }
+}
+
+// добрий робот: з'являється в пустелі, повільно гуляє, через хвилину (або трохи після покупки) іде геть
+export const nearTrader = (g) => !!g.trader && Math.hypot(g.trader.x - g.p.x, g.trader.y - g.p.y) < TRADER.r;
+export function spawnTrader(g) { const s = spotIn(2); g.trader = { x: s.x, y: s.y, t: TRADER.stay, sold: false, to: null, think: 0, face: 1, walk: 0, moving: false }; say(g, 'trader', { x: s.x, y: s.y }); return g.trader; }
+function trader(g, dt) {
+  const tr = g.trader;
+  if (!tr) { if ((g.traderT -= dt) <= 0) { g.traderT = rand(...TRADER.every); spawnTrader(g); } return; }
+  if ((tr.t -= dt) <= 0) { say(g, 'tgone', { x: tr.x, y: tr.y }); g.trader = null; return; }
+  tr.moving = false;
+  if (nearTrader(g)) { tr.face = Math.sign(g.p.x - tr.x) || tr.face; return; }   // поруч гравець — зупиняється й дивиться на нього
+  if ((tr.think -= dt) <= 0 || !tr.to) { tr.think = rand(2, 5); const s = inBox(2, { x: tr.x + rand(-30, 30), y: tr.y + rand(-30, 30) }, 6); tr.to = biomeOf(s.x, s.y) === 2 ? s : null; }
+  if (tr.to) { const ex = tr.to.x - tr.x, ey = tr.to.y - tr.y, e = Math.hypot(ex, ey); if (e > 1) { const k = Math.min(e, TRADER.walk * dt); tr.x += ex / e * k; tr.y += ey / e * k; tr.walk += dt * 6; tr.moving = true; if (Math.abs(ex) > 0.3) tr.face = Math.sign(ex); } else tr.to = null; }
+}
+// купити особливу схему (E біля доброго робота): одну за зустріч
+export function buy(g) {
+  const tr = g.trader; if (!tr || !nearTrader(g)) return 'far';
+  if (tr.sold) { say(g, 'tsold', { x: tr.x, y: tr.y }); return 'sold'; }
+  if (g.metal < TRADER.metal || g.bp < TRADER.bp) { say(g, 'tpoor', { x: tr.x, y: tr.y }); return 'poor'; }
+  g.metal -= TRADER.metal; g.bp -= TRADER.bp; g.sbp++; tr.sold = true; tr.t = Math.min(tr.t, 4);   // помахав і за кілька секунд пішов
+  say(g, 'tbuy', { x: tr.x, y: tr.y }); return 'ok';
 }
 
 function bot(g, o, dt) {
