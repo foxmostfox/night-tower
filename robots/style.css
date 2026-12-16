@@ -218,3 +218,14 @@ body.play #mini { display: block; }
 #hub2 { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(176px + env(safe-area-inset-top)); display: none; font-size: 22px; line-height: 1; padding: 6px 8px; background: #8e6f68; border: 3px solid #2a2426; box-shadow: 0 3px 0 rgba(0,0,0,.25); cursor: pointer; }
 body.play #hub2 { display: block; }
 @media (max-width: 600px), (max-height: 480px) { #hub2 { top: calc(136px + env(safe-area-inset-top)); font-size: 18px; padding: 4px 6px; } }
+
+/* шпилі: кнопка «поставити шпиль» внизу посередині; перемикач РОБОТИ / ШПИЛІ у верхньому рядку бандурини */
+#b-spire { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); display: none; border: 3px solid #2a2426; background: #4f9a8e; padding: 10px 14px; box-shadow: 0 4px 0 #2a2426; cursor: pointer; z-index: 3; }
+body.play #b-spire:not([hidden]) { display: block; }
+body.touch #b-spire { bottom: auto; top: calc(10px + env(safe-area-inset-top)); }
+#slots { grid-template-columns: auto repeat(10, 1fr); }
+#slots.sp { grid-template-columns: auto repeat(5, 1fr); }
+.slot.tab { padding: 0 8px !important; background: #4f9a8e !important; }
+.slot.tab.back { background: #a8857c !important; }
+@media (max-aspect-ratio: 1/1) { #slots, #slots.sp { grid-template-columns: auto repeat(5, 1fr); } #slots:not(.sp) .slot.tab { grid-row: span 2; height: auto; } }
+#accs[hidden], #mods[hidden] { display: none !important; }
