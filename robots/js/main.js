@@ -55,6 +55,7 @@ function draw(dt) {
   for (const q of g.piles) if (q.left > 0 && vis(q.x, q.y)) list.push([q.y, () => { const s = A.pile, k = 0.75 + 0.25 * q.left / q.max, w = Math.round(s.width * k), h = Math.round(s.height * k); shadow(sx(q.x), sy(q.y), w / 2); lx.drawImage(s, sx(q.x) - (w >> 1), sy(q.y) - h + 1, w, h); if (q.bp > 0) lx.drawImage(A.blueprint, sx(q.x) - (w >> 2) - 3, sy(q.y) - (h >> 1) + 2); /* схема визирає з гори */ }]);
   if (vis(0, 0, 80)) list.push([0, () => { const s = A.bench; shadow(0 - cx, 0 - cy, 34); lx.drawImage(s, -cx - (s.width >> 1), -cy - s.height + 2); if (Math.hypot(p.x, p.y) < BENCH_R) text(TOUCH ? 'ВЕРСТАК' : 'E - ВЕРСТАК', -cx, -cy - s.height - 10, '#ffe08a'); }]);
   for (const it of g.items) if (vis(it.x, it.y)) list.push([it.y - 0.1, () => { const s = it.kind === 'metal' ? A.metal : A.blueprint, b = it.fly ? 0 : Math.round(Math.abs(Math.sin(g.t * 4 + it.x)) * 2); lx.drawImage(s, sx(it.x) - (s.width >> 1), sy(it.y) - s.height - b); }]);
+  for (const w of g.wrecks) if (vis(w.x, w.y)) list.push([w.y - 6, () => drawWreck(w, sx(w.x), sy(w.y))]);
   for (const o of g.bots) if (vis(o.x, o.y)) list.push([o.y, () => drawBot(o, sx(o.x), sy(o.y))]);
   for (const r of g.mine) if (vis(r.x, r.y)) list.push([r.y, () => drawBot(r, sx(r.x), sy(r.y))]);
   for (const s of g.towers) if (vis(s.x, s.y, 90)) list.push([s.y, () => drawTower(s, sx(s.x), sy(s.y))]);
@@ -89,6 +90,14 @@ function drawTower(s, x, y) {
   if (s.swing > 0) { lx.fillStyle = `rgba(127,227,214,${s.swing * 2})`; lx.beginPath(); lx.arc(x, y - img.height + 5, 6 + (0.3 - s.swing) * 30, 0, Math.PI * 2); lx.fill(); }
   const w = 28, k = Math.max(0, s.hp / s.max), top = y - img.height - 6; lx.fillStyle = '#2a2426'; lx.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); lx.fillStyle = '#4a3a3a'; lx.fillRect(x - w / 2, top, w, 3); lx.fillStyle = '#62d04a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 3);
   if (s === hoverBot || TOUCH) text(s.name, x, top - 9, '#7fe3d6');
+}
+// зламаний робот: лежить на боці; поруч — підказка, як розібрати; після удару — шкала, скільки лишилось
+function drawWreck(w, x, y) {
+  const s = w.hurt > 0.07 ? A.wreck.white : A.wreck.img; shadow(x, y, 15);
+  lx.save(); lx.translate(x, y); lx.scale(w.face, 1); lx.rotate(Math.PI / 2); lx.drawImage(s, -s.width + 2, -(s.height >> 1)); lx.restore();
+  const top = y - s.width - 4;
+  if (w.hp < w.max) { const bw = 22, k = Math.max(0, w.hp / w.max); lx.fillStyle = '#2a2426'; lx.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 5); lx.fillStyle = '#4a3a3a'; lx.fillRect(x - bw / 2, top, bw, 3); lx.fillStyle = '#c9a27c'; lx.fillRect(x - bw / 2, top, Math.round(bw * k), 3); }
+  if (Math.hypot(w.x - g.p.x, w.y - 3 - g.p.y) < 24) text(TOUCH ? 'БИТИ - РОЗІБРАТИ' : 'Q - РОЗІБРАТИ', x, top - 9, '#ffe08a');
 }
 // добрий робот: ходить пустелею; коли ти поруч — показує, що продає
 function drawTrader(t, x, y) {
@@ -128,6 +137,7 @@ function mini(dt) {
   for (const [b, col] of [[3, '#e4edf2'], [4, '#4a3236'], [2, '#d2b47a'], [1, '#7a5a48'], [0, '#6f8a4a']]) { const q = box(b); x.fillStyle = col; x.fillRect(X(q.x0), Y(q.y0), (q.x1 - q.x0) * k, (q.y1 - q.y0) * k); }
   const dot = (o, col, r) => { x.fillStyle = col; x.fillRect(Math.round(X(o.x) - r / 2), Math.round(Y(o.y) - r / 2), r, r); };
   for (const q of g.piles) if (q.left > 0) dot(q, '#a8633f', 2);
+  for (const w of g.wrecks) dot(w, '#5a4a48', 3);   // зламані роботи
   for (const o of g.bots) dot(o, '#e0503a', 2);
   dot({ x: 0, y: 4 }, '#ffd23a', 4);                                  // бандурина
   for (const s of g.towers) { dot(s, '#2a2426', 6); dot(s, '#e8fff8', 4); }   // шпилі
@@ -201,6 +211,7 @@ function events() {
     else if (e.t === 'tpoor') toast(`ТРЕБА ${TRADER.metal} МЕТАЛУ Й ${TRADER.bp} СХЕМ`, '#ff7a64');
     else if (e.t === 'tsold') pop('СХЕМ БІЛЬШЕ НЕМА', e.x, e.y - 8, '#ffe08a');
     else if (e.t === 'tbuy') toast('ОСОБЛИВА СХЕМА ТВОЯ!', '#d8e85a');
+    else if (e.t === 'wreck') pop('ЗАПЧАСТИНИ!', e.x, e.y - 8, '#c9a27c');
     else if (e.t === 'nut') pop('ГАЙКА ОЖИЛА!', e.x, e.y - 6, '#ff7a64');
     else if (e.t === 'aura' && e.n) pop('+' + (e.v || 5) + ' ХП', e.x, e.y - 6, '#a6f08a');
     else if (e.t === 'unload') pop('+' + e.v, e.x, e.y - 6, '#dfe4ea');

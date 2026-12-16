@@ -60,7 +60,15 @@ function stoneTile(cols = ['#79645f', '#76615c', '#7c6762', '#5a4646', '#685251'
 export let floor = [];
 
 // ---------- роботи ----------
-export const bots = [], own = {};   // bots — вороги за біомами, own — наш робот
+export const bots = [], own = {}, wreck = {};
+// «зламаний» вигляд: кольори тьмяніють і сіріють, око гасне, місцями плями іржі
+function rust(src) {
+  const [c, x] = canvas(src.width, src.height); x.drawImage(src, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const px = (i / 4) % c.width, py = Math.floor(i / 4 / c.width), m = (a[i] + a[i + 1] + a[i + 2]) / 3;
+    if (m < 50) continue;   // обведення лишаємо
+    const r = (px * 7 + py * 3) % 9 === 0; a[i] = r ? 168 : m * 0.6 + 78; a[i + 1] = r ? 98 : m * 0.58 + 68; a[i + 2] = r ? 60 : m * 0.56 + 64; }
+  x.putImageData(d, 0, 0); return c;
+}   // bots — вороги за біомами, own — наш робот
 // білий силует — блимає, коли робота вдарили
 function flash(src) { const [c, x] = canvas(src.width, src.height); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; dot(x, '#fff', 0, 0, c.width, c.height); return c; }
 
@@ -554,6 +562,7 @@ export async function load() {
   seed = 7; trees = [tree(2), tree(0), cactus(), fir(), basalt()]; bench = makeBench(); pile = makeJunk();
   const lava = stoneTile(['#3e3438', '#3a3034', '#433a3e', '#2a2224', '#2e2628', '#352c30'], ['#ff6a1a', '#ffc040'], 7);   // базальт одна безшовна плитка
   floor = [grassTile, mudTile, sandTile, snowTile].map((f) => Array.from({ length: 4 }, f)); floor.push([lava, lava, lava, lava]);
+  wreck.img = rust(FOES[2]); wreck.white = flash(wreck.img);   // зламаний робот у пустелі — пустельний ворог, сірий і поїдений іржею
   for (const c of FOES) bots.push({ img: c, white: flash(c) }); own.img = OWN; own.white = flash(OWN);   // вороги за біомами; наш робот окремо
   const im = new Image(); im.src = 'img/aks.png'; await im.decode();
   ['no', 'sword', 'kit', 'yes', 'bag', 'hat', 'cone'].forEach((k, i) => { const [c, x] = canvas(20, 21); x.drawImage(im, i * 20, 0, 20, 21, 0, 0, 20, 21); icons[k] = c; });

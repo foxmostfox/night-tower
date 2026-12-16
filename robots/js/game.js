@@ -17,6 +17,8 @@ export const ROBO = [
   // злюща гайка (ідея користувача): інколи випадає з поламаного ворога, встає й біжить на гравця
   { name: 'ЗЛЮЩА ГАЙКА', dmg: 3, hp: 20, n: 0, val: 1, nut: true },
 ];
+// зламані роботи в пустелі (ідея користувача): лежать, не б'ються; Q — розібрати на запчастини: багато металу й 1–2 схеми; новий з'являється через 3 хв
+export const WRECK = { n: 3, hp: 40, metal: [8, 12], bp: [1, 2], back: 180 };
 export const NUT = 5, NUT_CHANCE = 0.15, NUT_RUN = 14, NUT_UP = 0.8;   // гайка трохи повільніша за гравця (18) — можна втекти
 export const NO_SPAWN = 60, SEE = 60;          // слова користувача: не з'являються ближче 60 до центру, помічають гравця за 60
 export const HIT = 10, HIT_R = 11, HIT_CD = 0.45; // Q б'є на 10 (слова користувача)
@@ -137,10 +139,12 @@ export function newGame(save = null) {
     sinv: [...(save?.sinv ?? [])],   // збудовані шпилі, які ще треба поставити
     towers: [],
     sbp: save?.sbp ?? 0,   // особливі схеми
+    wrecks: [], wreckWait: [],
     heroes: [...new Set(['egg', ...(save?.heroes ?? [])])].filter((h) => HEROES[h]), hero: 'egg',   // відкриті персонажі й той, за кого граєш
     trader: null, traderT: 60 + Math.random() * 60,   // перший добрий робот — через 1–2 хв
   };
   if (save?.hero && g.heroes.includes(save.hero)) setHero(g, save.hero);
+  for (let i = 0; i < WRECK.n; i++) g.wrecks.push(makeWreck());
   for (let b = 0; b < ROBO.length; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
     for (let i = 0; i < PILES[b]; i++) g.piles.push(makePile(b));
@@ -169,6 +173,8 @@ export function step(g, dt, input = {}) {
   if (input.hit && p.cd <= 0) hit(g);
   if (input.pick) pick(g);
   trader(g, dt);
+  for (const w of g.wrecks) if (w.hurt > 0) w.hurt -= dt;
+  for (let i = g.wreckWait.length - 1; i >= 0; i--) if ((g.wreckWait[i] -= dt) <= 0) { g.wreckWait.splice(i, 1); g.wrecks.push(makeWreck(p)); }
   if (input.use) { if (nearTrader(g)) buy(g); else if (Math.hypot(p.x, p.y) < BENCH_R) say(g, 'bench'); else say(g, 'far'); }
 
   // роботи
@@ -255,12 +261,25 @@ function bot(g, o, dt) {
 export function hit(g) {
   const p = g.p; p.cd = HIT_CD; p.swing = 0.2; let best = null, bd = HIT_R;
   for (const o of g.bots) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (d < bd) { bd = d; best = o; } }
+  if (!best) for (const w of g.wrecks) { const d = Math.hypot(w.x - p.x, w.y - 3 - p.y); if (d < bd + 4) { bd = d; best = w; } }   // ворог поруч важливіший за зламаного
+  if (best?.wreck) { best.hp -= HIT; best.hurt = 0.15; p.face = Math.sign(best.x - p.x) || p.face; say(g, 'hit', { x: best.x, y: best.y }); if (best.hp <= 0) breakWreck(g, best); return best; }
   if (!best) { say(g, 'miss'); return null; }
   best.hp -= HIT; best.hurt = 0.15; best.chase = true; p.face = Math.sign(best.x - p.x) || p.face;
   const k = 3 / (bd || 1); best.x += (best.x - p.x) * k * 0.3; best.y += (best.y - p.y) * k * 0.3;
   say(g, 'hit', { x: best.x, y: best.y });
   if (best.hp <= 0) kill(g, best);
   return best;
+}
+
+// зламаний робот у пустелі: лежить на боці; p — щоб новий не з'явився прямо біля гравця
+export function makeWreck(p = null) { const s = spotIn(2, p, 80); return { wreck: true, x: s.x, y: s.y, hp: WRECK.hp, max: WRECK.hp, hurt: 0, face: Math.random() < 0.5 ? -1 : 1 }; }
+export function breakWreck(g, w) {
+  g.wrecks.splice(g.wrecks.indexOf(w), 1); g.wreckWait.push(WRECK.back);
+  const ri = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1)), n = ri(WRECK.metal), k = ri(WRECK.bp);
+  const drop = (kind, v) => { const a = Math.random() * Math.PI * 2, s = rand(14, 34); g.items.push({ kind, v, x: w.x, y: w.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, fly: false }); };
+  for (let i = 0; i < n; i++) drop('metal', ROBO[2].val);
+  for (let i = 0; i < k; i++) drop('bp', 1);
+  say(g, 'wreck', { x: w.x, y: w.y, n });
 }
 
 // робот зламався: 4–6 шматків металу (дорожчі в далеких біомах) і з шансом 25% креслення

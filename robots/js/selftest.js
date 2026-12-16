@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { HEROES, unlockHero, setHero, spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
+import { WRECK, makeWreck, breakWreck, HEROES, unlockHero, setHero, spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -221,5 +221,17 @@ export async function run({ setG }) {
     setHero(H, 'spider'); const G3 = newGame(JSON.parse(JSON.stringify({ heroes: H.heroes, hero: H.hero })));
     ok('персонаж зберігається', G3.hero === 'spider' && G3.p.max === 60 && G3.heroes.includes('spider'));
     ok('без відкритого ПАВУКА збереження не вмикає його', newGame({ hero: 'spider' }).hero === 'egg'); }
+  // зламані роботи в пустелі: 3 штуки, Q розбирає за 4 удари, багато металу й 1–2 схеми, новий — через 3 хв
+  { const Z = newGame(); Z.bots.length = 0;
+    ok('у пустелі 3 зламані роботи', Z.wrecks.length === WRECK.n && Z.wrecks.every((w) => biomeOf(w.x, w.y) === 2));
+    const w = Z.wrecks[0]; Z.p.x = w.x + 6; Z.p.y = w.y - 3; Z.items.length = 0;
+    for (let i = 0; i < 3; i++) { Z.p.cd = 0; hit(Z); } ok('після 3 ударів ще лежить', Z.wrecks.includes(w) && w.hp === 10, w.hp);
+    Z.p.cd = 0; hit(Z); const met = Z.items.filter((x) => x.kind === 'metal').length, bp = Z.items.filter((x) => x.kind === 'bp').length;
+    ok('4-й удар розбирає: 8–12 металу й 1–2 схеми', !Z.wrecks.includes(w) && met >= 8 && met <= 12 && bp >= 1 && bp <= 2, [met, bp]);
+    const hp0 = Z.p.hp; for (let i = 0; i < 40; i++) { Z.bots.length = 0; step(Z, 0.05, {}); } ok('зламані не б\'ються', Z.p.hp >= hp0);
+    ok('новий з\'явиться через 3 хв', Z.wrecks.length === 2 && Z.wreckWait.length === 1); for (let i = 0; i < 1800; i++) { Z.bots.length = 0; Z.p.hp = 100; step(Z, 0.1, {}); }
+    ok('через 3 хв знову 3, і новий у пустелі', Z.wrecks.length === 3 && Z.wrecks.every((x) => biomeOf(x.x, x.y) === 2));
+    const e = { ...newGame().bots[0], x: Z.wrecks[0].x + 4, y: Z.wrecks[0].y - 3, hp: 100 }; Z.bots.push(e); Z.p.x = Z.wrecks[0].x + 6; Z.p.y = Z.wrecks[0].y - 3; Z.p.cd = 0; const hw = Z.wrecks[0].hp; hit(Z);
+    ok('коли поруч ворог — Q б\'є ворога, а не зламаного', e.hp === 90 && Z.wrecks[0].hp === hw); void makeWreck; void breakWreck; }
   out.push('ГОТОВО');
 }
