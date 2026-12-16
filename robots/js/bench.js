@@ -1,7 +1,7 @@
 // Меню верстака (за ескізом користувача): зверху 10 шаблонів, ліворуч назва й картинка робота з аксесуарами,
 // посередині код, праворуч список функцій, який можна сховати стрілкою.
 import * as A from './art.js';
-import { FN, ACC_NAME, ACC_HELP, MAX_LINES, MODS, MOD_SLOTS, slotCost, priceOf, lines, build, buildSpire, UNLOCK, isOpen as blockOpen, unlock } from './game.js';
+import { FN, ACC_NAME, ACC_HELP, MAX_LINES, MODS, MOD_SLOTS, slotCost, priceOf, lines, build, buildSpire, HEROES, unlockHero, setHero, UNLOCK, isOpen as blockOpen, unlock } from './game.js';
 import { pixelText } from './font.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +11,8 @@ const tall = () => matchMedia('(max-aspect-ratio: 1/1), (max-height: 480px)').ma
 let g = null, cur = 0, draft = null, target = null, folded = false, hover = -1, say = () => {};
 let coding = false;   // true — код на весь екран (просив користувач), false — екран робота
 let sp = false;       // розділ ШПИЛІ (просив користувач: новий розділ у бандурині)
+let hr = false;       // розділ ГЕРОЇ: ЯЙЦЕ й ПАВУК (другий персонаж)
+const HL = Object.keys(HEROES), heroPic = (id) => (id === 'spider' ? A.spider : A.player);
 const L = () => (sp ? g.stpl : g.tpl);   // шаблони розділу, який відкрито
 
 export function isOpen() { return !$('bench').hidden; }
@@ -33,12 +35,19 @@ function render() {
 }
 
 function slots() {
-  const box = $('slots'); box.innerHTML = ''; box.classList.toggle('sp', sp);
-  // перемикач: РОБОТИ / ШПИЛІ
-  const tb = document.createElement('button'); tb.className = 'slot tab' + (sp ? ' back' : ''); tb.title = sp ? 'До роботів' : 'Шпилі';
-  tb.append(img(sp ? A.own.img : A.spire, 1)); tb.insertAdjacentHTML('beforeend', T(sp ? 'РОБОТИ' : 'ШПИЛІ', 2));
-  tb.onclick = () => { sp = !sp; cur = 0; draft = null; target = null; coding = false; hover = -1; render(); };
-  box.append(tb);
+  const box = $('slots'); box.innerHTML = ''; box.classList.toggle('sp', sp); box.classList.toggle('hr', hr);
+  // перемикачі на два інші розділи: РОБОТИ / ШПИЛІ / ГЕРОЇ
+  const mode = hr ? 'hr' : sp ? 'sp' : 'rb', TABS = { rb: ['РОБОТИ', A.own.img, ' back'], sp: ['ШПИЛІ', A.spire, ''], hr: ['ГЕРОЇ', A.player, ' hero'] };
+  for (const m of ['rb', 'sp', 'hr']) if (m !== mode) {
+    const [t, pc, cls] = TABS[m], tb = document.createElement('button'); tb.className = 'slot tab' + cls; tb.title = t;
+    tb.append(img(pc, 1)); tb.insertAdjacentHTML('beforeend', T(t, 2));
+    tb.onclick = () => { sp = m === 'sp'; hr = m === 'hr'; cur = hr ? HL.indexOf(g.hero) : 0; draft = null; target = null; coding = false; hover = -1; render(); };
+    box.append(tb);
+  }
+  if (hr) {
+    HL.forEach((id, i) => { const b = document.createElement('button'); b.className = 'slot' + (i === cur ? ' on' : '') + (g.heroes.includes(id) ? '' : ' locked'); b.title = HEROES[id].name; b.append(img(heroPic(id), 1)); b.onclick = () => { cur = i; render(); }; box.append(b); });
+    return;
+  }
   L().forEach((t, i) => {
     const b = document.createElement('button'); b.className = 'slot' + (i === cur ? ' on' : '') + (t ? '' : ' empty');
     if (t) b.append(pic(t, 1)); else b.innerHTML = T(String(i + 1), 2, '#d8cfc8');
@@ -49,6 +58,8 @@ function slots() {
 }
 
 function left() {
+  if (hr) { heroLeft(); return; }
+  $('b-code').hidden = false;
   const t = hover >= 0 ? (L()[hover] ?? { name: 'ПОРОЖНЬО', acc: [] }) : tpl();
   // назва робота, на який наводишся (слова користувача); натиснути — перейменувати
   $('rname').innerHTML = T(t.name, 3, '#ffe08a');
@@ -92,6 +103,25 @@ function left() {
     if (r === 'poor') say(`ТРЕБА ${c.metal} МЕТАЛУ`, '#ff7a64');
     else if (r && r !== 'empty') { say(`${r.name} ГОТОВИЙ!`, '#a6f08a'); render(); }
   };
+}
+
+// розділ ГЕРОЇ: картинка, швидкість і ХП; ПАВУКА відкриваєш раз (особлива схема + 3 звичайні), далі перемикаєшся будь-коли
+function heroLeft() {
+  const id = HL[cur], h = HEROES[id], own = g.heroes.includes(id), now = g.hero === id;
+  $('rname').innerHTML = T(h.name, 3, '#ffe08a'); $('rname').onclick = null;
+  const big = innerWidth > 700 && innerHeight > 500; $('rpic').innerHTML = ''; $('rpic').append(img(heroPic(id), big ? 7 : 4));
+  $('mods').hidden = true; $('b-code').hidden = true; $('accs').hidden = false; $('accs').innerHTML = T(`ШВИДКІСТЬ ${h.speed}   ХП ${h.hp}`, 2);
+  const pr = $('price'), bb = $('b-build'); pr.innerHTML = '';
+  if (!own) {
+    const c = h.cost, ok1 = g.sbp >= c.sbp, ok2 = g.bp >= c.bp;
+    pr.append(img(A.sblueprint, 2)); pr.insertAdjacentHTML('beforeend', T(`${c.sbp}`, 2, ok1 ? '#fff' : '#ff7a64'));
+    pr.append(img(A.blueprint, 2)); pr.insertAdjacentHTML('beforeend', T(`${c.bp}`, 2, ok2 ? '#fff' : '#ff7a64'));
+    bb.innerHTML = T('ВІДКРИТИ', 2); bb.classList.toggle('poor', !(ok1 && ok2));
+    bb.onclick = () => { const r = unlockHero(g, id); if (r === 'poor') say(`ТРЕБА ${c.sbp} ОСОБЛИВУ СХЕМУ Й ${c.bp} ЗВИЧАЙНІ`, '#ff7a64'); else if (r === 'ok') { setHero(g, id); say(`${h.name} ВІДКРИТО! ТЕПЕР ТИ ${h.name}`, '#a6f08a'); render(); } };
+  } else {
+    bb.innerHTML = T(now ? 'ТИ ГРАЄШ ЗА НЬОГО' : 'ГРАТИ ЗА НЬОГО', 2); bb.classList.toggle('poor', now);
+    bb.onclick = () => { if (now) return; setHero(g, id); say(`ТЕПЕР ТИ ${h.name}`, '#a6f08a'); render(); };
+  }
 }
 
 // розділ ШПИЛІ: ціна, код, «створити шпиль» — збудований шпиль іде в сумку, а ставиш його на карті там, де стоїш

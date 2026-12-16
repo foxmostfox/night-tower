@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
+import { HEROES, unlockHero, setHero, spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -187,7 +187,7 @@ export async function run({ setG }) {
     // вороги б'ють і наших роботів
     far(); const v = makeOwn({ name: 'ЖЕРТВА', acc: [], prog: [] }, { x: 200, y: 0 }); G.mine.push(v); G.p.x = -100; G.p.y = -100;
     const e3 = { ...newGame().bots.find((o) => o.b === 1), x: 206, y: 0, cd: 0 }; G.bots.push(e3); go(3); ok('вороги б\'ють і наших роботів', v.hp < 100, v.hp);
-    { const m1 = G.made; v.hp = 1; go(3); ok('зламаний ворогом робот віднімається з лічильника', !G.mine.includes(v) && G.made === Math.max(0, m1 - 1), [m1, G.made]); }
+    { const m1 = G.made, was = [...G.mine]; v.hp = 1; go(3); const lost = was.filter((x) => !G.mine.includes(x)).length; ok('зламаний ворогом робот віднімається з лічильника', !G.mine.includes(v) && G.made === Math.max(0, m1 - lost), [m1, G.made, lost]); }
     // збереження: шаблони й роботи на місці після перезапуску
     const sv = JSON.parse(JSON.stringify({ metal: 1, tpl: G.tpl, mine: G.mine.map((x) => ({ name: x.name, prog: x.prog, acc: x.acc, x: x.x, y: x.y, hp: x.hp, bag: x.bag })) }));
     const G2 = newGame(sv); ok('шаблони й роботи зберігаються', G2.tpl[0]?.name === 'БІЄЦЬ' && G2.mine.length === G.mine.length && G2.mine.every((x) => x.gen));
@@ -207,5 +207,19 @@ export async function run({ setG }) {
     go(5); ok('після покупки скоро йде, наступний — за 1,5–2,5 хв', !T.trader && T.traderT >= 85 && T.traderT <= 150, Math.round(T.traderT));
     spawnTrader(T); go(TRADER.stay - 1); const still = !!T.trader; go(2); ok('без покупки гуляє хвилину й іде', still && !T.trader);
     ok('особливі схеми зберігаються', newGame({ sbp: 2 }).sbp === 2 && newGame().sbp === 0); void nearTrader; }
+  // другий персонаж ПАВУК: відкрити раз за особливу схему + 3 звичайні, швидший (26) і слабший (60 ХП)
+  { const H = newGame(), walk = () => { H.bots.length = 0; H.p.x = 0; H.p.y = 24; step(H, 1, { mx: 1 }); return H.p.x; };
+    ok('на старті граєш за ЯЙЦЕ, ПАВУК закритий', H.hero === 'egg' && !H.heroes.includes('spider') && setHero(H, 'spider') === 'locked' && H.hero === 'egg');
+    H.sbp = 1; H.bp = 2; ok('без 3 схем ПАВУКА не відкрити', unlockHero(H, 'spider') === 'poor' && H.sbp === 1 && H.bp === 2);
+    H.sbp = 0; H.bp = 9; ok('без особливої схеми теж ні', unlockHero(H, 'spider') === 'poor' && H.bp === 9);
+    H.sbp = 1; H.bp = 4; ok('відкрити ПАВУКА: -1 особлива, -3 схеми', unlockHero(H, 'spider') === 'ok' && H.sbp === 0 && H.bp === 1 && H.heroes.includes('spider'));
+    ok('вдруге платити не треба', unlockHero(H, 'spider') === 'have' && H.bp === 1);
+    const e = walk(); setHero(H, 'spider'); const sx = walk();
+    ok('ПАВУК швидший за ЯЙЦЕ: 26 проти 18', Math.abs(e - 18) < 0.5 && Math.abs(sx - 26) < 0.5, [Math.round(e), Math.round(sx)]);
+    ok('у ПАВУКА 60 ХП', H.p.max === 60 && H.p.hp <= 60 && HEROES.spider.hp === 60);
+    setHero(H, 'egg'); ok('назад на ЯЙЦЕ — знову 100 ХП', H.hero === 'egg' && H.p.max === 100);
+    setHero(H, 'spider'); const G3 = newGame(JSON.parse(JSON.stringify({ heroes: H.heroes, hero: H.hero })));
+    ok('персонаж зберігається', G3.hero === 'spider' && G3.p.max === 60 && G3.heroes.includes('spider'));
+    ok('без відкритого ПАВУКА збереження не вмикає його', newGame({ hero: 'spider' }).hero === 'egg'); }
   out.push('ГОТОВО');
 }

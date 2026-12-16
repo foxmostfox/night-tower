@@ -22,6 +22,8 @@ export const NO_SPAWN = 60, SEE = 60;          // слова користува�
 export const HIT = 10, HIT_R = 11, HIT_CD = 0.45; // Q б'є на 10 (слова користувача)
 export const BOT_R = 7, BOT_CD = 1;           // робот б'є, коли поруч, раз на секунду
 export const SPEED = 18, BOT_WALK = 6, BOT_RUN = 11;
+// персонажі (ідея користувача): ЯЙЦЕ — як було; ПАВУК — швидший, але слабший; відкривається раз за особливу схему + 3 звичайні
+export const HEROES = { egg: { name: 'ЯЙЦЕ', speed: SPEED, hp: 100 }, spider: { name: 'ПАВУК', speed: 26, hp: 60, cost: { sbp: 1, bp: 3 } } };
 export const PICK_R = 12, BENCH_R = 16;
 export const REGEN = 0.35;                    // ХП відновлюється дуже повільно (слова користувача)
 export const BP_CHANCE = 0.25;                // креслення випадає з шансом 25% (слова користувача)
@@ -135,8 +137,10 @@ export function newGame(save = null) {
     sinv: [...(save?.sinv ?? [])],   // збудовані шпилі, які ще треба поставити
     towers: [],
     sbp: save?.sbp ?? 0,   // особливі схеми
+    heroes: [...new Set(['egg', ...(save?.heroes ?? [])])].filter((h) => HEROES[h]), hero: 'egg',   // відкриті персонажі й той, за кого граєш
     trader: null, traderT: 60 + Math.random() * 60,   // перший добрий робот — через 1–2 хв
   };
+  if (save?.hero && g.heroes.includes(save.hero)) setHero(g, save.hero);
   for (let b = 0; b < ROBO.length; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
     for (let i = 0; i < PILES[b]; i++) g.piles.push(makePile(b));
@@ -158,7 +162,7 @@ export function step(g, dt, input = {}) {
   g.t += dt; const p = g.p;
   // гравець
   let mx = input.mx || 0, my = input.my || 0; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
-  p.moving = l > 0.05; if (p.moving) { p.x += mx * SPEED * dt; p.y += my * SPEED * dt; p.walk += dt * 9; if (Math.abs(mx) > 0.2) p.face = Math.sign(mx); }
+  p.moving = l > 0.05; if (p.moving) { const sp = HEROES[g.hero].speed; p.x += mx * sp * dt; p.y += my * sp * dt; p.walk += dt * 9; if (Math.abs(mx) > 0.2) p.face = Math.sign(mx); }
   const lim = HALF[2] - 4; p.x = Math.max(-lim, Math.min(lim, p.x)); p.y = Math.max(4 - EDGE, Math.min(EDGE - 4, p.y));
   p.cd = Math.max(0, p.cd - dt); p.hurt = Math.max(0, p.hurt - dt);
   if (p.hp < p.max) p.hp = Math.min(p.max, p.hp + REGEN * dt);
@@ -193,6 +197,16 @@ export function step(g, dt, input = {}) {
 
 // добрий робот: з'являється в пустелі, повільно гуляє, через хвилину (або трохи після покупки) іде геть
 export const nearTrader = (g) => !!g.trader && Math.hypot(g.trader.x - g.p.x, g.trader.y - g.p.y) < TRADER.r;
+// персонажі: відкрити (раз) і перемкнутися; ХП не більше, ніж може мати новий персонаж
+export function unlockHero(g, id) {
+  const h = HEROES[id]; if (!h) return 'none'; if (g.heroes.includes(id)) return 'have';
+  const c = h.cost ?? {}; if (g.sbp < (c.sbp ?? 0) || g.bp < (c.bp ?? 0)) return 'poor';
+  g.sbp -= c.sbp ?? 0; g.bp -= c.bp ?? 0; g.heroes.push(id); return 'ok';
+}
+export function setHero(g, id) {
+  if (!g.heroes.includes(id)) return 'locked';
+  const k = g.p.hp / g.p.max; g.hero = id; g.p.max = HEROES[id].hp; g.p.hp = Math.max(1, Math.round(Math.min(g.p.max, k * g.p.max))); return 'ok';
+}
 export function spawnTrader(g) { const s = spotIn(2); g.trader = { x: s.x, y: s.y, t: TRADER.stay, sold: false, to: null, think: 0, face: 1, walk: 0, moving: false }; say(g, 'trader', { x: s.x, y: s.y }); return g.trader; }
 function trader(g, dt) {
   const tr = g.trader;
