@@ -211,9 +211,9 @@ button.mslot.on { border: 2px solid #59c059; background: #2f4a2c !important; pad
 @media (max-aspect-ratio: 1/1) { .mslot { height: 26px; min-width: 30px; } .mpick { padding: 3px 4px !important; } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { #bench:not(.coding) #mods { grid-area: mods; gap: 2px; } .mslot { height: 22px; } .mpick { padding: 2px 4px !important; } }
 /* мінімапа вгорі справа: де ти, твої роботи, бандурина й вороги */
-#mini { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); width: 150px; height: 150px; image-rendering: pixelated; border: 3px solid #2a2426; box-shadow: 0 3px 0 rgba(0,0,0,.25); display: none; pointer-events: none; }
+#mini { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); width: 90px; height: 150px; image-rendering: pixelated; border: 3px solid #2a2426; box-shadow: 0 3px 0 rgba(0,0,0,.25); display: none; pointer-events: none; }
 body.play #mini { display: block; }
-@media (max-width: 600px), (max-height: 480px) { #mini { width: 110px; height: 110px; } }
+@media (max-width: 600px), (max-height: 480px) { #mini { width: 66px; height: 110px; } }
 /* 🛡️ «Інші ігри» під мінімапою, щоб вийти просто з гри */
 #hub2 { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(176px + env(safe-area-inset-top)); display: none; font-size: 22px; line-height: 1; padding: 6px 8px; background: #8e6f68; border: 3px solid #2a2426; box-shadow: 0 3px 0 rgba(0,0,0,.25); cursor: pointer; }
 body.play #hub2 { display: block; }
