@@ -223,10 +223,14 @@ body.play #hub2 { display: block; }
 #b-spire { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); display: none; border: 3px solid #2a2426; background: #4f9a8e; padding: 10px 14px; box-shadow: 0 4px 0 #2a2426; cursor: pointer; z-index: 3; }
 body.play #b-spire:not([hidden]) { display: block; }
 body.touch #b-spire { bottom: auto; top: calc(10px + env(safe-area-inset-top)); }
-#slots { grid-template-columns: auto repeat(10, 1fr); }
-#slots.sp { grid-template-columns: auto repeat(5, 1fr); }
+#slots { grid-template-columns: auto auto repeat(10, 1fr); }
+#slots.sp { grid-template-columns: auto auto repeat(5, 1fr); }
+#slots.hr { grid-template-columns: auto auto repeat(2, 1fr); }
+.slot.tab.hero { background: #7a5fae !important; }
 .slot.tab { padding: 0 8px !important; background: #4f9a8e !important; }
 .slot.tab.back { background: #a8857c !important; }
-@media (max-aspect-ratio: 1/1) { #slots, #slots.sp { grid-template-columns: auto repeat(5, 1fr); } #slots:not(.sp) .slot.tab { grid-row: span 2; height: auto; } }
+@media (max-aspect-ratio: 1/1) { #slots, #slots.sp { grid-template-columns: auto repeat(5, 1fr); } #slots.hr { grid-template-columns: auto repeat(2, 1fr); } #slots .slot.tab { grid-column: 1; } #slots .slot.tab + .slot.tab { grid-row: 2; } }
 #accs[hidden], #mods[hidden] { display: none !important; }
 #r-sbp[hidden] { display: none; }
+#b-code[hidden] { display: none !important; }
+.slot.locked .pic { opacity: .45; }
