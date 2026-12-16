@@ -16,7 +16,7 @@ export async function run({ setG }) {
   // гравець ходить
   const x0 = g.p.x; run(1, { mx: 1 }); ok('гравець іде праворуч', g.p.x > x0 + 15, g.p.x - x0);
   run(60, { mx: 1 }); ok('за край карти не вийти', g.p.x <= HALF[2], g.p.x);
-  { const y0 = g.p.y; run(60, { my: -1 }); ok('угору можна дійти до снігу, але не за край', g.p.y < -HALF[2] && g.p.y >= -EDGE, g.p.y); g.p.y = y0; }
+  { const y0 = g.p.y, kb = g.bots.splice(0); run(60, { my: -1 }); ok('угору можна дійти до снігу, але не за край', g.p.y < -HALF[2] && g.p.y >= -EDGE, g.p.y); g.p.y = y0; g.bots.push(...kb); }   // без ворогів, щоб гравець не загинув дорогою
   // робот помічає за 60 і б'є з силою свого біому
   for (const b of [0, 1, 2]) {
     g.p.x = b === 0 ? 100 : b === 1 ? 220 : 380; g.p.y = 0; g.p.hp = 100; g.bots.length = 0; g.wait.length = 0;
