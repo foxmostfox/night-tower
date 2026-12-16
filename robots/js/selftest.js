@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { WRECK, makeWreck, breakWreck, HEROES, unlockHero, setHero, spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
+import { JUNK, placeWall, pushOut, blocked, makeScrap, WRECK, makeWreck, breakWreck, HEROES, unlockHero, setHero, spawnTrader, buy, TRADER, nearTrader, buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -233,5 +233,26 @@ export async function run({ setG }) {
     ok('через 3 хв знову 3, і новий у пустелі', Z.wrecks.length === 3 && Z.wrecks.every((x) => biomeOf(x.x, x.y) === 2));
     const e = { ...newGame().bots[0], x: Z.wrecks[0].x + 4, y: Z.wrecks[0].y - 3, hp: 100 }; Z.bots.push(e); Z.p.x = Z.wrecks[0].x + 6; Z.p.y = Z.wrecks[0].y - 3; Z.p.cd = 0; const hw = Z.wrecks[0].hp; hit(Z);
     ok('коли поруч ворог — Q б\'є ворога, а не зламаного', e.hp === 90 && Z.wrecks[0].hp === hw); void makeWreck; void breakWreck; }
+  // уламки й бар'єр: уламки в пустелі, ПРОБІЛ — підняти; 5 уламків — бар'єр; вороги не проходять і не б'ють крізь нього, а ми проходимо
+  { const B = newGame(), tick = (t, inp = {}) => { for (let i = 0; i < t * 20; i++) step(B, 0.05, inp); };
+    ok('у пустелі 10 уламків', B.scraps.length === JUNK.n && B.scraps.every((j) => biomeOf(j.x, j.y) === 2));
+    B.bots.length = 0; const j = B.scraps[0]; B.p.x = j.x + 3; B.p.y = j.y; B.items.length = 0; pick(B);
+    ok('ПРОБІЛ біля уламка — +1 уламок', B.junk === 1 && !B.scraps.includes(j) && B.scrapWait.length === 1);
+    for (let i = 0; i < 900; i++) { B.bots.length = 0; B.p.hp = 100; step(B, 0.05, {}); } ok('через 40 с уламок з\'являється знову', B.scraps.length === JUNK.n);
+    B.junk = 4; B.p.x = 200; B.p.y = 0; ok('мало уламків — бар\'єр не ставиться', placeWall(B) === 'poor' && B.junk === 4);
+    B.junk = 7; B.p.dx = 1; B.p.dy = 0; const w = placeWall(B);
+    ok('йдеш праворуч — бар\'єр стає праворуч уздовж, -5 уламків', w.v && w.x === 212 && w.y === 0 && B.junk === 2, w);
+    B.junk = 5; B.p.dx = 0; B.p.dy = -1; const w2 = placeWall(B); ok('йдеш угору — бар\'єр лягає впоперек угорі', !w2.v && w2.x === 200 && w2.y === -12);
+    B.junk = 5; B.p.x = 0; B.p.y = 10; B.p.dx = 1; B.p.dy = 0; ok('біля верстака не можна', placeWall(B) === 'bench' && B.junk === 5);
+    // ворог біжить на гравця крізь бар'єр — впирається й не б'є
+    B.walls.length = 0; B.walls.push({ x: 200, y: 0, v: true }); B.p.x = 194; B.p.y = 0; B.p.hp = 100; B.mine.length = 0; B.towers.length = 0;
+    const e = { ...newGame().bots.find((o) => o.b === 2), x: 230, y: 0, cd: 0 }; B.bots.length = 0; B.bots.push(e);
+    for (let i = 0; i < 80; i++) { step(B, 0.05, {}); B.p.x = 194; B.p.y = 0; }
+    ok('ворог не проходить крізь бар\'єр', e.x >= 200 + JUNK.thick / 2 + JUNK.body - 0.01, Math.round(e.x * 10) / 10);
+    ok('і не б\'є гравця через бар\'єр', B.p.hp >= 100 - 0.5, B.p.hp);
+    B.bots.length = 0; B.p.x = 190; B.p.y = 0; tick(1, { mx: 1 }); ok('гравець проходить крізь бар\'єр', B.p.x > 205, Math.round(B.p.x));
+    const G4 = newGame(JSON.parse(JSON.stringify({ junk: 3, walls: [{ x: 5, y: 6, v: true }] }))); ok('уламки й бар\'єри зберігаються', G4.junk === 3 && G4.walls.length === 1 && G4.walls[0].v);
+    const o = { x: 200, y: 3 }; pushOut(o, { x: 200, y: 0, v: false }); ok('виштовхує вбік від бар\'єра', Math.abs(o.y) >= JUNK.thick / 2 + JUNK.body - 0.01);
+    ok('blocked бачить бар\'єр між двома точками', blocked({ walls: [{ x: 0, y: 0, v: true }] }, { x: -10, y: 0 }, { x: 10, y: 0 }) && !blocked({ walls: [{ x: 0, y: 0, v: true }] }, { x: -10, y: 30 }, { x: 10, y: 30 })); void makeScrap; }
   out.push('ГОТОВО');
 }

@@ -19,6 +19,9 @@ export const ROBO = [
 ];
 // зламані роботи в пустелі (ідея користувача): лежать, не б'ються; Q — розібрати на запчастини: багато металу й 1–2 схеми; новий з'являється через 3 хв
 export const WRECK = { n: 3, hp: 40, metal: [8, 12], bp: [1, 2], back: 180 };
+// уламки й бар'єр (ідея користувача): уламки лежать у пустелі, ПРОБІЛ — підняти; 5 уламків — бар'єр (B) поруч, у той бік, куди йдеш;
+// вороги крізь бар'єр не проходять і не б'ють через нього, а гравець і наші роботи проходять
+export const JUNK = { n: 10, back: 40, cost: 5, len: 24, thick: 6, body: 4 };   // розміри — у клітинках карти (1 = 4 пікселі малюнка)
 export const NUT = 5, NUT_CHANCE = 0.15, NUT_RUN = 14, NUT_UP = 0.8;   // гайка трохи повільніша за гравця (18) — можна втекти
 export const NO_SPAWN = 60, SEE = 60;          // слова користувача: не з'являються ближче 60 до центру, помічають гравця за 60
 export const HIT = 10, HIT_R = 11, HIT_CD = 0.45; // Q б'є на 10 (слова користувача)
@@ -140,11 +143,14 @@ export function newGame(save = null) {
     towers: [],
     sbp: save?.sbp ?? 0,   // особливі схеми
     wrecks: [], wreckWait: [],
+    scraps: [], scrapWait: [], junk: save?.junk ?? 0,   // уламки на піску й скільки їх у тебе
+    walls: (save?.walls ?? []).map((w) => ({ x: w.x, y: w.y, v: !!w.v })),   // поставлені бар'єри
     heroes: [...new Set(['egg', ...(save?.heroes ?? [])])].filter((h) => HEROES[h]), hero: 'egg',   // відкриті персонажі й той, за кого граєш
     trader: null, traderT: 60 + Math.random() * 60,   // перший добрий робот — через 1–2 хв
   };
   if (save?.hero && g.heroes.includes(save.hero)) setHero(g, save.hero);
   for (let i = 0; i < WRECK.n; i++) g.wrecks.push(makeWreck());
+  for (let i = 0; i < JUNK.n; i++) g.scraps.push(makeScrap());
   for (let b = 0; b < ROBO.length; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
     for (let i = 0; i < PILES[b]; i++) g.piles.push(makePile(b));
@@ -166,7 +172,7 @@ export function step(g, dt, input = {}) {
   g.t += dt; const p = g.p;
   // гравець
   let mx = input.mx || 0, my = input.my || 0; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
-  p.moving = l > 0.05; if (p.moving) { const sp = HEROES[g.hero].speed; p.x += mx * sp * dt; p.y += my * sp * dt; p.walk += dt * 9; if (Math.abs(mx) > 0.2) p.face = Math.sign(mx); }
+  p.moving = l > 0.05; if (p.moving) { const sp = HEROES[g.hero].speed; p.x += mx * sp * dt; p.y += my * sp * dt; p.walk += dt * 9; if (Math.abs(mx) > 0.2) p.face = Math.sign(mx); p.dx = mx; p.dy = my; }
   const lim = HALF[2] - 4; p.x = Math.max(-lim, Math.min(lim, p.x)); p.y = Math.max(4 - EDGE, Math.min(EDGE - 4, p.y));
   p.cd = Math.max(0, p.cd - dt); p.hurt = Math.max(0, p.hurt - dt);
   if (p.hp < p.max) p.hp = Math.min(p.max, p.hp + REGEN * dt);
@@ -174,6 +180,7 @@ export function step(g, dt, input = {}) {
   if (input.pick) pick(g);
   trader(g, dt);
   for (const w of g.wrecks) if (w.hurt > 0) w.hurt -= dt;
+  for (let i = g.scrapWait.length - 1; i >= 0; i--) if ((g.scrapWait[i] -= dt) <= 0) { g.scrapWait.splice(i, 1); g.scraps.push(makeScrap(p)); }
   for (let i = g.wreckWait.length - 1; i >= 0; i--) if ((g.wreckWait[i] -= dt) <= 0) { g.wreckWait.splice(i, 1); g.wrecks.push(makeWreck(p)); }
   if (input.use) { if (nearTrader(g)) buy(g); else if (Math.hypot(p.x, p.y) < BENCH_R) say(g, 'bench'); else say(g, 'far'); }
 
@@ -251,7 +258,8 @@ function bot(g, o, dt) {
   }
   o.moving = false;
   if (tx !== undefined) { const ex = tx - o.x, ey = ty - o.y, e = Math.hypot(ex, ey); const stop = o.chase ? BOT_R * 0.6 : 1; if (e > stop) { const s = Math.min(e - stop, sp * dt); o.x += ex / e * s; o.y += ey / e * s; o.walk += dt * 8; o.moving = true; if (Math.abs(ex) > 0.5) o.face = Math.sign(ex); } else if (!o.chase) o.to = null; }
-  if (o.chase && d < BOT_R && o.cd <= 0) {
+  for (const w of g.walls) pushOut(o, w);   // у бар'єр вороги впираються
+  if (o.chase && d < BOT_R && o.cd <= 0 && !blocked(g, o, p)) {
     o.cd = BOT_CD; p.hp -= r.dmg; p.hurt = 0.25; o.swing = 0.25;
     if (p === g.p) say(g, 'hurt', { dmg: r.dmg }); else { say(g, 'ohurt', { x: p.x, y: p.y, dmg: r.dmg }); if (p.hp <= 0) lose(g, p, 'lost'); }   // lose знає і про шпилі
   }
@@ -269,6 +277,27 @@ export function hit(g) {
   say(g, 'hit', { x: best.x, y: best.y });
   if (best.hp <= 0) kill(g, best);
   return best;
+}
+
+// ---------- уламки й бар'єри ----------
+export function makeScrap(p = null) { const s = spotIn(2, p, 60); return { x: s.x, y: s.y, k: Math.floor(Math.random() * 3) }; }
+export const wallBox = (w) => (w.v ? { hw: JUNK.thick / 2, hh: JUNK.len / 2 } : { hw: JUNK.len / 2, hh: JUNK.thick / 2 });
+export function pushOut(o, w) {
+  const { hw, hh } = wallBox(w), r = JUNK.body, dx = o.x - w.x, dy = o.y - w.y, px = hw + r - Math.abs(dx), py = hh + r - Math.abs(dy);
+  if (px <= 0 || py <= 0) return false;
+  if (px < py) o.x += (dx < 0 ? -px : px); else o.y += (dy < 0 ? -py : py);
+  return true;
+}
+const inWall = (x, y, w) => { const { hw, hh } = wallBox(w); return Math.abs(x - w.x) <= hw && Math.abs(y - w.y) <= hh; };
+// між a і b стоїть бар'єр — удар не проходить
+export function blocked(g, a, b) { for (const w of g.walls) for (let t = 0; t <= 1; t += 0.125) if (inWall(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, w)) return true; return false; }
+// B: поставити бар'єр поруч у той бік, куди йшов: ідеш угору/вниз — бар'єр лежить упоперек, ідеш убік — стоїть уздовж
+export function placeWall(g) {
+  const p = g.p; if (g.junk < JUNK.cost) return 'poor';
+  const dx = p.dx ?? p.face, dy = p.dy ?? 0, side = Math.abs(dy) > Math.abs(dx);
+  const w = side ? { x: p.x, y: p.y + Math.sign(dy) * 12, v: false } : { x: p.x + (Math.sign(dx) || p.face) * 12, y: p.y, v: true };
+  if (Math.hypot(w.x, w.y) < 26) return 'bench';
+  g.junk -= JUNK.cost; g.walls.push(w); say(g, 'wall', { x: w.x, y: w.y }); return w;
 }
 
 // зламаний робот у пустелі: лежить на боці; p — щоб новий не з'явився прямо біля гравця
@@ -298,6 +327,8 @@ export function kill(g, o) {
 export function pick(g) {
   const p = g.p; let got = 0;
   for (const it of g.items) if (!it.fly && it.age > 0.25 && Math.hypot(it.x - p.x, it.y - p.y) < PICK_R) { it.fly = true; it.age = 0; got++; }
+  const j = g.scraps.find((j) => Math.hypot(j.x - p.x, j.y - p.y) < PICK_R);
+  if (j) { g.scraps.splice(g.scraps.indexOf(j), 1); g.scrapWait.push(JUNK.back); g.junk++; say(g, 'junk', { x: j.x, y: j.y }); got++; }
   const q = g.piles.find((q) => q.left > 0 && Math.hypot(q.x - p.x, q.y - p.y) < PICK_R);
   if (q) { const kind = dig(q), a = Math.random() * Math.PI * 2; g.items.push({ kind, v: 1, x: q.x, y: q.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, age: 1, fly: true }); say(g, 'mine', { x: q.x, y: q.y }); got++; }
   if (!got) say(g, 'nothing');

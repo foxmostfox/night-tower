@@ -1,6 +1,6 @@
 // Малювання, керування й екран гри. Правила — у game.js, картинки — в art.js.
 import * as A from './art.js';
-import { newGame, step, scrap, placeSpire, SPIRE_GAP, biomeOf, HALF, EDGE, box, tempAt, ROBO, BENCH_R, PICK_R, TREES, TRADER, nearTrader } from './game.js';
+import { newGame, step, scrap, placeSpire, SPIRE_GAP, biomeOf, HALF, EDGE, box, tempAt, ROBO, BENCH_R, PICK_R, TREES, TRADER, nearTrader, JUNK, placeWall, wallBox } from './game.js';
 import * as Bench from './bench.js';
 import { pixelText, glyphs } from './font.js';
 
@@ -10,7 +10,7 @@ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disabl
 const $ = (id) => document.getElementById(id);
 const KEY = 'rb_save_v1', load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 let g = null, running = false, saveT = 0;
-const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y), tpl: g.tpl, open: g.open, stpl: g.stpl, sinv: g.sinv, sbp: g.sbp, heroes: g.heroes, hero: g.hero, towers: g.towers.map((s) => ({ name: s.name, prog: s.prog, x: Math.round(s.x), y: Math.round(s.y), hp: Math.ceil(s.hp) })), mine: g.mine.map((r) => ({ name: r.name, prog: r.prog, acc: r.acc, mods: r.mods, x: Math.round(r.x), y: Math.round(r.y), hp: Math.ceil(r.hp), bag: r.bag, bagBp: r.bagBp })) })); } catch { /* */ } };
+const save = () => { if (!g || TEST) return; try { localStorage.setItem(KEY, JSON.stringify({ metal: g.metal, bp: g.bp, made: g.made, kills: g.kills, x: Math.round(g.p.x), y: Math.round(g.p.y), tpl: g.tpl, open: g.open, stpl: g.stpl, sinv: g.sinv, sbp: g.sbp, junk: g.junk, walls: g.walls.map((w) => ({ x: Math.round(w.x), y: Math.round(w.y), v: w.v })), heroes: g.heroes, hero: g.hero, towers: g.towers.map((s) => ({ name: s.name, prog: s.prog, x: Math.round(s.x), y: Math.round(s.y), hp: Math.ceil(s.hp) })), mine: g.mine.map((r) => ({ name: r.name, prog: r.prog, acc: r.acc, mods: r.mods, x: Math.round(r.x), y: Math.round(r.y), hp: Math.ceil(r.hp), bag: r.bag, bagBp: r.bagBp })) })); } catch { /* */ } };
 
 // ---------- полотно ----------
 const cv = $('scene'), ctx = cv.getContext('2d'), low = document.createElement('canvas'), lx = low.getContext('2d');
@@ -55,6 +55,8 @@ function draw(dt) {
   for (const q of g.piles) if (q.left > 0 && vis(q.x, q.y)) list.push([q.y, () => { const s = A.pile, k = 0.75 + 0.25 * q.left / q.max, w = Math.round(s.width * k), h = Math.round(s.height * k); shadow(sx(q.x), sy(q.y), w / 2); lx.drawImage(s, sx(q.x) - (w >> 1), sy(q.y) - h + 1, w, h); if (q.bp > 0) lx.drawImage(A.blueprint, sx(q.x) - (w >> 2) - 3, sy(q.y) - (h >> 1) + 2); /* схема визирає з гори */ }]);
   if (vis(0, 0, 80)) list.push([0, () => { const s = A.bench; shadow(0 - cx, 0 - cy, 34); lx.drawImage(s, -cx - (s.width >> 1), -cy - s.height + 2); if (Math.hypot(p.x, p.y) < BENCH_R) text(TOUCH ? 'ВЕРСТАК' : 'E - ВЕРСТАК', -cx, -cy - s.height - 10, '#ffe08a'); }]);
   for (const it of g.items) if (vis(it.x, it.y)) list.push([it.y - 0.1, () => { const s = it.kind === 'metal' ? A.metal : A.blueprint, b = it.fly ? 0 : Math.round(Math.abs(Math.sin(g.t * 4 + it.x)) * 2); lx.drawImage(s, sx(it.x) - (s.width >> 1), sy(it.y) - s.height - b); }]);
+  for (const j of g.scraps) if (vis(j.x, j.y)) list.push([j.y - 0.2, () => { const s = A.scraps[j.k], x = sx(j.x), y = sy(j.y); lx.drawImage(s, x - (s.width >> 1), y - s.height + 1); if (Math.hypot(j.x - p.x, j.y - p.y) < PICK_R) text(TOUCH ? 'ЗІБРАТИ - УЛАМОК' : 'ПРОБІЛ - УЛАМОК', x, y - 12, '#ffe08a'); }]);
+  for (const w of g.walls) if (vis(w.x, w.y, 120)) list.push([w.y + wallBox(w).hh, () => drawWall(w, sx(w.x), sy(w.y))]);
   for (const w of g.wrecks) if (vis(w.x, w.y)) list.push([w.y - 6, () => drawWreck(w, sx(w.x), sy(w.y))]);
   for (const o of g.bots) if (vis(o.x, o.y)) list.push([o.y, () => drawBot(o, sx(o.x), sy(o.y))]);
   for (const r of g.mine) if (vis(r.x, r.y)) list.push([r.y, () => drawBot(r, sx(r.x), sy(r.y))]);
@@ -91,6 +93,12 @@ function drawTower(s, x, y) {
   const w = 28, k = Math.max(0, s.hp / s.max), top = y - img.height - 6; lx.fillStyle = '#2a2426'; lx.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); lx.fillStyle = '#4a3a3a'; lx.fillRect(x - w / 2, top, w, 3); lx.fillStyle = '#62d04a'; lx.fillRect(x - w / 2, top, Math.round(w * k), 3);
   if (s === hoverBot || TOUCH) text(s.name, x, top - 9, '#7fe3d6');
 }
+// бар'єр: уздовж — довгий паркан з уламків, упоперек — вузька купа, що тягнеться вгору
+function drawWall(w, x, y) {
+  const s = w.v ? A.wallV : A.wallH, b = wallBox(w), hw = b.hw * A.PX, hh = b.hh * A.PX, top = y - hh - 1;   // розмір бар'єра в клітинках → у пікселі
+  shadow(x, y + hh + 10, hw + 6); lx.drawImage(s, x - (s.width >> 1), top);
+  if (w === hoverBot) text("РОЗІБРАТИ БАР'ЄР", x, top - 8, '#ffe08a');
+}
 // зламаний робот: лежить на боці; поруч — підказка, як розібрати; після удару — шкала, скільки лишилось
 function drawWreck(w, x, y) {
   const s = w.hurt > 0.07 ? A.wreck.white : A.wreck.img; shadow(x, y, 15);
@@ -117,7 +125,7 @@ function drawPlayer(x, y) {
 
 // ---------- екран: ХП угорі зліва, під ним метал, креслення й роботи ----------
 const icon = (c, k = 2) => { const [w, h] = [c.width * k, c.height * k], q = document.createElement('canvas'); q.width = w; q.height = h; const x = q.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, w, h); return `<img alt="" src="${q.toDataURL()}" style="width:${w}px;height:${h}px">`; };
-const hud = { hp: -1, metal: -1, bp: -1, made: -1, sbp: -1 };
+const hud = { hp: -1, metal: -1, bp: -1, made: -1, sbp: -1, junk: -1 };
 function ui() {
   const p = g.p, hp = Math.ceil(Math.max(0, p.hp));
   if (hp !== hud.hp) { hud.hp = hp; $('hp').style.setProperty('--v', hp / p.max * 100 + '%'); $('hp').classList.toggle('low', hp <= 25); $('hpt').innerHTML = pixelText(`ХП ${hp}`, 2); }
@@ -125,6 +133,7 @@ function ui() {
   const t = tempAt(p.y); if (t !== hud.temp) { hud.temp = t; $('temp').innerHTML = pixelText(`${t}`, 2, t < 25 ? '#9cdcff' : t > 75 ? '#ffb070' : '#fff'); }   // температура там, де стоїш
   const nt = nearTrader(g); $('b-use').hidden = !(TOUCH && (nt || Math.hypot(p.x, p.y) < BENCH_R));
   if (nt !== hud.nt) { hud.nt = nt; $('b-use').innerHTML = pixelText(nt ? 'КУПИТИ' : 'ВЕРСТАК', 2); }
+  if (g.junk !== hud.junk) { hud.junk = g.junk; $('r-junk').hidden = !g.junk; $('junk').innerHTML = pixelText(String(g.junk), 2, '#d8b07c'); const ok = g.junk >= JUNK.cost; $('b-wall').hidden = !ok; $('b-wall').innerHTML = pixelText(`${TOUCH ? '' : 'B - '}ПОСТАВИТИ БАР'ЄР`, 2); }
   if (g.sbp !== hud.sbp) { hud.sbp = g.sbp; $('r-sbp').hidden = !g.sbp; $('sbp').innerHTML = pixelText(String(g.sbp), 2, '#ffe08a'); }   // особливі схеми — видно, коли є хоч одна
   const n = g.sinv.length; if (n !== hud.sinv) { hud.sinv = n; $('b-spire').hidden = !n; $('b-spire').innerHTML = pixelText(`${TOUCH ? '' : 'F - '}ПОСТАВИТИ ШПИЛЬ${n > 1 ? ': ' + n : ''}`, 2); }
 }
@@ -138,6 +147,7 @@ function mini(dt) {
   const dot = (o, col, r) => { x.fillStyle = col; x.fillRect(Math.round(X(o.x) - r / 2), Math.round(Y(o.y) - r / 2), r, r); };
   for (const q of g.piles) if (q.left > 0) dot(q, '#a8633f', 2);
   for (const w of g.wrecks) dot(w, '#5a4a48', 3);   // зламані роботи
+  for (const w of g.walls) dot(w, '#9a6a44', 3);   // бар'єри
   for (const o of g.bots) dot(o, '#e0503a', 2);
   dot({ x: 0, y: 4 }, '#ffd23a', 4);                                  // бандурина
   for (const s of g.towers) { dot(s, '#2a2426', 6); dot(s, '#e8fff8', 4); }   // шпилі
@@ -153,7 +163,9 @@ function botAt(cx0, cy0) {
   const d = Math.min(window.devicePixelRatio || 1, 3), X = cx0 * d / P, Y = cy0 * d / P;
   const wx = (X - W / 2) / A.PX + g.p.x, wy = (Y - H / 2) / A.PX + g.p.y;
   let best = null, bd = 6; for (const r of g.mine) { const e = Math.hypot(r.x - wx, r.y - 3 - wy); if (e < bd) { bd = e; best = r; } }
-  for (const s of g.towers) { const e = Math.hypot(s.x - wx, s.y - 4 - wy); if (e < bd) { bd = e; best = s; } } return best;
+  for (const s of g.towers) { const e = Math.hypot(s.x - wx, s.y - 4 - wy); if (e < bd) { bd = e; best = s; } }
+  if (!best) for (const w of g.walls) { const { hw, hh } = wallBox(w); if (Math.abs(wx - w.x) < hw + 1 && wy > w.y - hh - 1 && wy < w.y + hh + 4) best = w; }   // бар'єр: клік — розібрати
+  return best;
 }
 cv.addEventListener('mousemove', (e) => { if (g) hoverBot = botAt(e.clientX, e.clientY); cv.style.cursor = hoverBot ? 'pointer' : ''; });
 cv.addEventListener('click', (e) => { if (!running || TOUCH) return; const r = botAt(e.clientX, e.clientY); if (r) breakBot(r); });
@@ -164,11 +176,18 @@ function putSpire() {
   else if (r === 'bench') toast('ЗАБЛИЗЬКО ДО ВЕРСТАКА', '#ff7a64');
   else if (r && r !== 'none') { toast(`${r.name} СТОЇТЬ!`, '#a6f08a'); save(); }
 }
-function breakBot(r) { const b = scrap(g, r); toast(`${r.name} РОЗІБРАНО: +${b.metal} МЕТАЛУ${b.bp ? ` +${b.bp} СХ.` : ''}`, '#ffe08a'); }
+function putWall() {
+  const r = placeWall(g);
+  if (r === 'poor') toast(`ТРЕБА ${JUNK.cost} УЛАМКІВ`, '#ff7a64');
+  else if (r === 'bench') toast('ЗАБЛИЗЬКО ДО ВЕРСТАКА', '#ff7a64');
+  else { toast("БАР'ЄР СТОЇТЬ! ВОРОГИ НЕ ПРОЙДУТЬ", '#a6f08a'); save(); }
+}
+function breakBot(r) {
+  if (g.walls.includes(r)) { g.walls.splice(g.walls.indexOf(r), 1); g.junk += JUNK.cost; toast(`БАР'ЄР РОЗІБРАНО: +${JUNK.cost} УЛАМКІВ`, '#ffe08a'); save(); return; } const b = scrap(g, r); toast(`${r.name} РОЗІБРАНО: +${b.metal} МЕТАЛУ${b.bp ? ` +${b.bp} СХ.` : ''}`, '#ffe08a'); }
 
 // ---------- керування ----------
 const keys = new Set(), press = { hit: false, pick: false, use: false };
-addEventListener('keydown', (e) => { if (Bench.isOpen()) { if (e.code === 'KeyE' || e.code === 'Escape') closeBench(); return; } if (!running) return; keys.add(e.code); if (e.code === 'KeyQ') press.hit = true; if (e.code === 'Space') { press.pick = true; e.preventDefault(); } if (e.code === 'KeyE') press.use = true; if (e.code === 'KeyF') putSpire(); });
+addEventListener('keydown', (e) => { if (Bench.isOpen()) { if (e.code === 'KeyE' || e.code === 'Escape') closeBench(); return; } if (!running) return; keys.add(e.code); if (e.code === 'KeyQ') press.hit = true; if (e.code === 'Space') { press.pick = true; e.preventDefault(); } if (e.code === 'KeyE') press.use = true; if (e.code === 'KeyF') putSpire(); if (e.code === 'KeyB') putWall(); });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
@@ -211,6 +230,7 @@ function events() {
     else if (e.t === 'tpoor') toast(`ТРЕБА ${TRADER.metal} МЕТАЛУ Й ${TRADER.bp} СХЕМ`, '#ff7a64');
     else if (e.t === 'tsold') pop('СХЕМ БІЛЬШЕ НЕМА', e.x, e.y - 8, '#ffe08a');
     else if (e.t === 'tbuy') toast('ОСОБЛИВА СХЕМА ТВОЯ!', '#d8e85a');
+    else if (e.t === 'junk') pop('+УЛАМОК', e.x, e.y - 6, '#d8b07c');
     else if (e.t === 'wreck') pop('ЗАПЧАСТИНИ!', e.x, e.y - 8, '#c9a27c');
     else if (e.t === 'nut') pop('ГАЙКА ОЖИЛА!', e.x, e.y - 6, '#ff7a64');
     else if (e.t === 'aura' && e.n) pop('+' + (e.v || 5) + ' ХП', e.x, e.y - 6, '#a6f08a');
@@ -239,12 +259,13 @@ function frame(t) {
 async function start() {
   await A.load();
   const s = load(); g = newGame(s); if (s && Number.isFinite(s.x)) { g.p.x = s.x; g.p.y = s.y; }
-  $('i-metal').innerHTML = icon(A.metal, 3); $('i-bp').innerHTML = icon(A.blueprint, 3); $('i-made').innerHTML = icon(A.own.img, 1); $('i-temp').innerHTML = icon(A.blockIcons.temp, 3); $('i-sbp').innerHTML = icon(A.sblueprint, 3);
+  $('i-metal').innerHTML = icon(A.metal, 3); $('i-bp').innerHTML = icon(A.blueprint, 3); $('i-made').innerHTML = icon(A.own.img, 1); $('i-temp').innerHTML = icon(A.blockIcons.temp, 3); $('i-sbp').innerHTML = icon(A.sblueprint, 3); $('i-junk').innerHTML = icon(A.scraps[1], 3);
   $('title').innerHTML = pixelText('ЗАЛІЗНІ\nРОБОТИ', 5, '#ffe08a'); $('play').innerHTML = pixelText('ГРАТИ', 3);
   $('help').innerHTML = TOUCH ? pixelText('ЛІВОЮ ЧАСТИНОЮ ЕКРАНА - ХОДИТИ', 2, '#d8cfc8') : pixelText('WASD - ХОДИТИ   Q - БИТИ\nПРОБІЛ - ЗІБРАТИ   E - ВЕРСТАК', 2, '#d8cfc8');
   $('b-hit').innerHTML = pixelText('БИТИ', 2); $('b-pick').innerHTML = pixelText('ЗІБРАТИ', 2); $('b-use').innerHTML = pixelText('ВЕРСТАК', 2);
   $('b-close').innerHTML = pixelText('Х', 3); $('b-close').onclick = closeBench;
   $('b-spire').onclick = (e) => { e.stopPropagation(); if (running) putSpire(); };
+  $('b-wall').onclick = (e) => { e.stopPropagation(); if (running) putWall(); };
   $('play').onclick = () => { $('menu').hidden = true; document.body.classList.add('play'); running = true; };
   $('hub').onclick = $('hub2').onclick = () => { save(); const q = new URLSearchParams(location.search); for (const k of ['test', 'mute', 'touch', 'r', 'v']) q.delete(k); location.href = '../hub/' + (q.toString() ? '?' + q : ''); };   // 🛡️ і в меню, і під мінімапою під час гри
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => document.hidden && save());
