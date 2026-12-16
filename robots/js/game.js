@@ -49,7 +49,10 @@ export const MOD_SLOTS = 4, MOD_COST = 8;
 export const slotCost = (i) => MOD_COST * 2 ** i;   // ціна слота номер i (з нуля)
 const modsCost = (mods) => (mods || []).reduce((n, _, i) => n + slotCost(i), 0);
 const modN = (r, m) => (r.mods || []).filter((x) => x === m).length;   // скільки таких модулів у робота
-export const priceOf = (t) => ({ metal: COST_METAL + 5 * blocks(t.prog) + modsCost(t.mods), bp: 0 });
+export const priceOf = (t) => ({ metal: (t.spire ? SPIRE_COST : COST_METAL + modsCost(t.mods)) + 5 * blocks(t.prog), bp: 0 });
+// ---------- ШПИЛІ (ідея користувача): окремий розділ у бандурині; ставиш там, де стоїш; між шпилями щонайменше 60 ----------
+// коштує 100 + по 5 за блок, має 300 ХП (вороги можуть зламати), програмується, як робот, але не ходить
+export const SPIRE_COST = 100, SPIRE_GAP = 60, SPIRE_HP = 300, SPIRE_R = 24, SPIRE_SLOTS = 5, LURE_R = 100, PULL_R = 50, LURE_T = 6;
 // схеми відкривають блоки коду (слова користувача). Решта блоків відкриті з початку
 export const UNLOCK = { not: 2, ifelse: 2, or: 2, go_cold: 1, go_hot: 1, c_temp: 1, back: 1, go_bot: 1, go_pile: 1, go_obj: 1, c_obj: 1, heal: 2, stun: 2, boom: 2, build: 3 };
 export const isOpen = (g, id) => !UNLOCK[id] || g.open.includes(id);
@@ -84,7 +87,11 @@ export const FN = {
   build: { t: 'БУДІВНИЦТВО' },
   collect: { t: 'ЗІБРАТИ' },
   stun: { t: 'ОГЛУШЕННЯ' },
-  heal: { t: 'ЛІКУВАЛЬНА АУРА' },   // лікує гравця й наших роботів поруч (просив користувач); з аптечкою — сильніше
+  heal: { t: 'ЛІКУВАЛЬНА АУРА' },
+  // лише для шпилів
+  lure: { t: 'ПРИМАНИТИ ВОРОГІВ', spire: true },   // вороги навколо біжать до шпиля
+  pull: { t: 'ПРИТЯГНУТИ ГАЙКИ', spire: true },    // метал навколо летить до шпиля й іде тобі
+  make: { t: 'ЗРОБИТИ ГАЙКУ', spire: true },       // поруч зі шпилем з'являється шматок металу   // лікує гравця й наших роботів поруч (просив користувач); з аптечкою — сильніше
 };
 export const lines = (prog) => prog.reduce((n, x) => n + 1 + (x.body ? lines(x.body) : 0) + (x.else ? lines(x.else) : 0), 0);
 
@@ -121,13 +128,17 @@ export function newGame(save = null) {
     metal: save?.metal ?? 0, bp: save?.bp ?? 0, made: save?.made ?? 0, kills: save?.kills ?? 0,
     bots: [], items: [], piles: [], wait: [], events: [], mine: [],
     tpl: Array.from({ length: 10 }, (_, i) => save?.tpl?.[i] ?? null),
-    open: [...(save?.open ?? [])],   // відкриті за схеми блоки   // 10 шаблонів, у новій грі порожні (слова користувача)
+    open: [...(save?.open ?? [])],
+    stpl: Array.from({ length: SPIRE_SLOTS }, (_, i) => save?.stpl?.[i] ?? null),   // шаблони шпилів
+    sinv: [...(save?.sinv ?? [])],   // збудовані шпилі, які ще треба поставити
+    towers: [],   // відкриті за схеми блоки   // 10 шаблонів, у новій грі порожні (слова користувача)
   };
   for (let b = 0; b < ROBO.length; b++) {
     for (let i = 0; i < ROBO[b].n; i++) g.bots.push(makeBot(b, spotIn(b)));
     for (let i = 0; i < PILES[b]; i++) g.piles.push(makePile(b));
   }
   for (const r of save?.mine || []) g.mine.push(makeOwn(r, r));
+  for (const t of save?.towers || []) g.towers.push(makeTower(t, t));
   return g;
 }
 
@@ -154,11 +165,18 @@ export function step(g, dt, input = {}) {
   // роботи
   for (const o of g.bots) bot(g, o, dt);
   for (const r of [...g.mine]) own(g, r, dt);
+  for (const s of [...g.towers]) tower(g, s, dt);
   // мертві роботи повертаються в свій біом через кілька секунд
   for (let i = g.wait.length - 1; i >= 0; i--) { const w = g.wait[i]; if ((w.t -= dt) <= 0) { g.bots.push(makeBot(w.b, spotIn(w.b, p, 70))); g.wait.splice(i, 1); } }
   // предмети розлітаються й зупиняються; після пробілу летять до гравця
   for (let i = g.items.length - 1; i >= 0; i--) {
     const it = g.items[i]; it.age += dt;
+    if (it.to) {   // шпиль притягує: летить до нього й одразу йде тобі в інвентар
+      const t = it.to; if (!g.towers.includes(t)) { it.to = null; continue; }
+      const dx = t.x - it.x, dy = t.y - 4 - it.y, d = Math.hypot(dx, dy), s = Math.min(d, (20 + it.age * 30) * dt); it.x += dx / (d || 1) * s; it.y += dy / (d || 1) * s;
+      if (d < 2) { if (it.kind === 'metal') g.metal += it.v; else g.bp += it.v; say(g, 'stake', { x: t.x, y: t.y, kind: it.kind, v: it.v }); g.items.splice(i, 1); }
+      continue;
+    }
     if (it.fly) { const dx = p.x - it.x, dy = p.y - it.y, d = Math.hypot(dx, dy); const s = Math.min(d, (30 + it.age * 40) * dt); it.x += dx / (d || 1) * s; it.y += dy / (d || 1) * s; if (d < 2) { take(g, it); g.items.splice(i, 1); } continue; }
     it.x += it.vx * dt; it.y += it.vy * dt; const k = Math.exp(-5 * dt); it.vx *= k; it.vy *= k;
   }
@@ -174,9 +192,11 @@ function bot(g, o, dt) {
   if (o.stand > 0) { o.stand -= dt; o.moving = false; return; }   // гайка ще лежить і встає
   // ціль — найближчий: гравець або наш робот
   let p = g.p, d = Math.hypot(p.x - o.x, p.y - o.y);
-  for (const m of g.mine) { const e = Math.hypot(m.x - o.x, m.y - o.y); if (e < d) { d = e; p = m; } }
+  for (const m of [...g.mine, ...g.towers]) { const e = Math.hypot(m.x - o.x, m.y - o.y); if (e < d) { d = e; p = m; } }
+  // приманений шпилем — біжить до шпиля, де б той не був
+  if (o.lureT > 0) { o.lureT -= dt; const t = g.towers.find((s) => s.id === o.lure); if (t) { p = t; d = Math.hypot(t.x - o.x, t.y - o.y); } else o.lureT = 0; }
   if (r.nut) { p = g.p; d = Math.hypot(p.x - o.x, p.y - o.y); }   // гайка біжить лише на гравця, де б він не був
-  o.chase = r.nut || d < SEE;
+  o.chase = r.nut || o.lureT > 0 || d < SEE;
   let tx, ty, sp;
   if (o.chase) { tx = p.x; ty = p.y; sp = r.nut ? NUT_RUN : BOT_RUN; }
   else {
@@ -187,7 +207,7 @@ function bot(g, o, dt) {
   if (tx !== undefined) { const ex = tx - o.x, ey = ty - o.y, e = Math.hypot(ex, ey); const stop = o.chase ? BOT_R * 0.6 : 1; if (e > stop) { const s = Math.min(e - stop, sp * dt); o.x += ex / e * s; o.y += ey / e * s; o.walk += dt * 8; o.moving = true; if (Math.abs(ex) > 0.5) o.face = Math.sign(ex); } else if (!o.chase) o.to = null; }
   if (o.chase && d < BOT_R && o.cd <= 0) {
     o.cd = BOT_CD; p.hp -= r.dmg; p.hurt = 0.25; o.swing = 0.25;
-    if (p === g.p) say(g, 'hurt', { dmg: r.dmg }); else { say(g, 'ohurt', { x: p.x, y: p.y, dmg: r.dmg }); if (p.hp <= 0) lose(g, p, 'lost'); }
+    if (p === g.p) say(g, 'hurt', { dmg: r.dmg }); else { say(g, 'ohurt', { x: p.x, y: p.y, dmg: r.dmg }); if (p.hp <= 0) lose(g, p, 'lost'); }   // lose знає і про шпилі
   }
 }
 
@@ -245,11 +265,39 @@ export function build(g, i) {
 }
 // клік по своєму роботу — розібрати й отримати половину ціни (слова користувача)
 export function scrap(g, r) {
-  const c = priceOf(r), back = { metal: Math.floor(c.metal / 2) + r.bag, bp: Math.floor(c.bp / 2) + r.bagBp };
+  const c = priceOf(r), back = { metal: Math.floor(c.metal / 2) + (r.bag || 0), bp: Math.floor(c.bp / 2) + (r.bagBp || 0) };
   g.metal += back.metal; g.bp += back.bp; lose(g, r, 'scrap', back); return back;
 }
 // лічильник роботів зменшується, коли робота більше нема (слова користувача: «віднімаються коли їх вбили»)
-function lose(g, r, why, extra = {}) { const i = g.mine.indexOf(r); if (i < 0) return; g.mine.splice(i, 1); g.made = Math.max(0, g.made - 1); say(g, why, { x: r.x, y: r.y, name: r.name, ...extra }); }
+function lose(g, r, why, extra = {}) {
+  if (r.tower) { const i = g.towers.indexOf(r); if (i < 0) return; g.towers.splice(i, 1); say(g, why, { x: r.x, y: r.y, name: r.name, tower: true, ...extra }); return; }
+  const i = g.mine.indexOf(r); if (i < 0) return; g.mine.splice(i, 1); g.made = Math.max(0, g.made - 1); say(g, why, { x: r.x, y: r.y, name: r.name, ...extra });
+}
+// шпиль: стоїть на місці, виконує свій код
+export function makeTower(t, at) {
+  const s = { id: ownId++, tower: true, spire: true, name: t.name || 'ШПИЛЬ', prog: JSON.parse(JSON.stringify(t.prog || [])), x: at.x, y: at.y, hp: Math.min(SPIRE_HP, t.hp ?? SPIRE_HP), max: SPIRE_HP,
+    act: null, busy: 0, cd: 0, bcd: 0, face: 1, hurt: 0, swing: 0, acts: 0 };
+  s.gen = life(s); return s;
+}
+// збудувати шпиль із шаблону (у бандурині): метал списується, шпиль іде в сумку
+export function buildSpire(g, i) {
+  const t = g.stpl[i]; if (!t) return 'empty';
+  const c = priceOf({ ...t, spire: true }); if (g.metal < c.metal) return 'poor';
+  g.metal -= c.metal; g.sinv.push({ name: t.name, prog: JSON.parse(JSON.stringify(t.prog || [])) }); return 'ok';
+}
+// поставити шпиль із сумки там, де стоїш: не ближче 60 до іншого шпиля і не впритул до верстака
+export function placeSpire(g) {
+  if (!g.sinv.length) return 'none';
+  const p = g.p; if (Math.hypot(p.x, p.y) < BENCH_R + 6) return 'bench';
+  if (g.towers.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < SPIRE_GAP)) return 'near';
+  const s = makeTower(g.sinv.shift(), { x: p.x, y: p.y }); g.towers.push(s); say(g, 'placed', { x: s.x, y: s.y, name: s.name }); return s;
+}
+function tower(g, s, dt) {
+  s.hurt = Math.max(0, s.hurt - dt); s.swing = Math.max(0, s.swing - dt); s.bcd = Math.max(0, (s.bcd || 0) - dt);
+  s.check = checker(g, s);
+  if (s.busy <= 0) start(g, s);
+  s.busy -= dt;
+}
 
 // виконання коду: рядок за рядком, по колу; ЯКЩО — заходить усередину, коли умова є; ПОКИ НЕ — повторює, доки умови нема
 function* run(r, body) {
@@ -274,14 +322,16 @@ function look(g, r, what, R) {
   // холод — угору, тепло — униз (до краю карти)
   if (what === 'cold' || what === 'hot') return { x: r.x, y: Math.max(6 - EDGE, Math.min(EDGE - 6, r.y + (what === 'cold' ? -30 : 30))) };
   if (what === 'band') return Math.hypot(r.x, r.y - 4) < R ? BENCH : null;
-  if (what === 'obj') return nearest([...g.piles.filter((q) => q.left > 0), BENCH, ...g.bots, ...g.mine.filter((m) => m !== r), ...g.items.filter((it) => !it.fly), ...TREES], r, R);
+  if (what === 'obj') return nearest([...g.piles.filter((q) => q.left > 0), BENCH, ...g.bots, ...g.mine.filter((m) => m !== r), ...g.towers.filter((s) => s !== r), ...g.items.filter((it) => !it.fly), ...TREES], r, R);
   return null;
 }
-const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1 };
+const DUR = { idle: 0.25, attack: 1, collect: 1, stun: 1, heal: 1, lure: 1, pull: 1, make: 3 };
+// умова: назва (c_enemy…) або { f: 'not', c: умова всередині } / { f: 'c_temp', n }; шпиль бачить далі, ніж робот
+const checker = (g, r) => { const R = r.tower ? SPIRE_R : NEAR; const ck = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !ck(c.c) : c.f === 'c_temp' ? tempAt(r.y) < c.n : false) : c === 'c_full' ? r.hp >= r.max : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? R + 6 : R); return ck; };
 function own(g, r, dt) {
   r.cd = Math.max(0, r.cd - dt); r.hurt = Math.max(0, r.hurt - dt); r.swing = Math.max(0, r.swing - dt); r.moving = false;
   // умова: назва (c_enemy…) або { f: 'not', c: умова всередині }; порожнє «НЕ» — як у Scratch, правда
-  r.check = (c) => !c ? false : typeof c === 'object' ? (c.f === 'not' ? !r.check(c.c) : c.f === 'c_temp' ? tempAt(r.y) < c.n : false) : c === 'c_full' ? r.hp >= r.max : !!look(g, r, c.slice(2), c === 'c_band' || c === 'c_obj' ? NEAR + 6 : NEAR);
+  r.check = checker(g, r);
   r.bcd = Math.max(0, (r.bcd || 0) - dt);
   if (Math.hypot(r.x, r.y - 4) < NEAR + 6) unload(g, r);   // «бандурина поруч» — мішечок вивантажується сам
   if (r.busy <= 0) start(g, r);
@@ -297,23 +347,29 @@ function own(g, r, dt) {
 function unload(g, r) { if (r.bag || r.bagBp) { g.metal += r.bag; g.bp += r.bagBp; say(g, 'unload', { x: r.x, y: r.y, v: r.bag, bp: r.bagBp }); r.bag = r.bagBp = 0; } }
 function start(g, r) {
   const v = r.gen.next().value, node = typeof v === 'object' ? v : null, f = node ? node.f : v, fn = FN[f]; r.act = f; r.busy = DUR[f] ?? 1;
+  const R = r.tower ? SPIRE_R : NEAR;   // шпиль дістає далі
+  if (r.tower && (f.startsWith('go_') || f === 'collect' || f === 'boom')) { r.act = null; r.busy = 0.25; return; }   // шпиль не ходить
+  if (!r.tower && fn?.spire) { r.busy = 0.25; return; }
   if (f === 'back') { r.gen = life(r); r.busy = 0.1; }   // код іде з першого блока
-  else if (f === 'attack') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } const dmg = 8 + 4 * modN(r, 'attack'); o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
+  else if (f === 'attack') { const o = look(g, r, 'enemy', R); if (!o) { r.busy = 0.25; return; } const dmg = 8 + 4 * modN(r, 'attack'); o.hp -= dmg; o.hurt = 0.15; r.swing = 0.25; r.face = Math.sign(o.x - r.x) || r.face; say(g, 'ohit', { x: o.x, y: o.y, dmg }); if (o.hp <= 0) kill(g, o); }
   else if (f === 'collect') {   // зібране одразу йде тобі в інвентар (слова користувача), носити на базу не треба
     let got = 0; for (let i = g.items.length - 1; i >= 0; i--) { const it = g.items[i]; if (!it.fly && it.age > 0.25 && Math.hypot(it.x - r.x, it.y - r.y) < PICK_R) { if (it.kind === 'metal') g.metal += it.v; else g.bp += it.v; g.items.splice(i, 1); got++; } }
     const q = !got && g.piles.find((q) => q.left > 0 && Math.hypot(q.x - r.x, q.y - r.y) < PICK_R); if (q) { if (dig(q) === 'bp') g.bp++; else g.metal++; got++; say(g, 'mine', { x: q.x, y: q.y }); }
     if (!got) r.busy = 0.25; else { say(g, 'rtake', { x: r.x, y: r.y, n: got }); r.busy = 1 / (1 + 0.5 * modN(r, 'collect')); }   // модуль збирання — швидше
   }
-  else if (f === 'stun') { const o = look(g, r, 'enemy', NEAR); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
-  else if (f === 'heal') { const hv = 10 + 5 * modN(r, 'heal'); let n = 0; for (const t of [g.p, ...g.mine]) if (Math.hypot(t.x - r.x, t.y - r.y) < NEAR && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
+  else if (f === 'stun') { const o = look(g, r, 'enemy', R); if (!o) { r.busy = 0.25; return; } o.stun = 2; o.chase = false; say(g, 'stun', { x: o.x, y: o.y }); }
+  else if (f === 'heal') { const hv = 10 + 5 * modN(r, 'heal'); let n = 0; for (const t of [g.p, ...g.mine, ...g.towers]) if (t !== r && Math.hypot(t.x - r.x, t.y - r.y) < R && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + hv); n++; } say(g, 'aura', { x: r.x, y: r.y, n, v: hv }); }
   else if (f === 'build') {
     // будує робота за вибраним шаблоном (1–10) або такого самого, як він сам; платить метал і креслення зі складу гравця
-    const t = node?.n != null ? g.tpl[node.n] : r;
+    const t = node?.n != null ? g.tpl[node.n] : r.tower ? null : r;   // шпиль будує лише з шаблону
     if (!t) { r.busy = 0.25; r.bcd = 2; say(g, 'rnotpl', { x: r.x, y: r.y }); return; }
     if (r.bcd > 0 || g.mine.length >= MAX_OWN) { r.busy = 0.25; return; }
     const c = priceOf(t); if (g.metal < c.metal || g.bp < c.bp) { r.busy = 0.25; r.bcd = 2; say(g, 'rpoor', { x: r.x, y: r.y }); return; }
     g.metal -= c.metal; g.bp -= c.bp; g.made++; r.bcd = BUILD_CD; r.swing = 0.25;
-    const n = makeOwn({ name: t.name, prog: t.prog, acc: t.acc, mods: t.mods }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + 3 }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
+    const n = makeOwn({ name: t.name, prog: t.prog, acc: t.acc, mods: t.mods }, { x: r.x + (Math.random() < 0.5 ? -7 : 7), y: r.y + (r.tower ? 8 : 3) }); n.bcd = BUILD_CD; g.mine.push(n); say(g, 'rbuilt', { x: n.x, y: n.y, name: n.name });
   }
+  else if (f === 'lure') { let n = 0; for (const o of g.bots) if (!ROBO[o.b].nut && Math.hypot(o.x - r.x, o.y - r.y) < LURE_R) { o.lure = r.id; o.lureT = LURE_T; n++; } say(g, 'lure', { x: r.x, y: r.y, n }); r.swing = 0.3; if (!n) r.busy = 0.25; }
+  else if (f === 'pull') { let n = 0; for (const it of g.items) if (!it.fly && !it.to && Math.hypot(it.x - r.x, it.y - r.y) < PULL_R) { it.to = r; it.age = 0; n++; } if (n) { r.swing = 0.3; say(g, 'pull', { x: r.x, y: r.y, n }); } else r.busy = 0.25; }
+  else if (f === 'make') { const a = Math.random() * Math.PI * 2; g.items.push({ kind: 'metal', v: 1, x: r.x, y: r.y, vx: Math.cos(a) * 16, vy: Math.sin(a) * 16, age: 0, fly: false }); r.swing = 0.3; say(g, 'make', { x: r.x, y: r.y }); }
   else if (f === 'boom') { for (const o of [...g.bots]) if (Math.hypot(o.x - r.x, o.y - r.y) < 14) { o.hp -= 60; o.hurt = 0.2; if (o.hp <= 0) kill(g, o); } lose(g, r, 'boom'); }
 }

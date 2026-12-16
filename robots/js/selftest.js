@@ -1,5 +1,5 @@
 // Самоперевірка (?test): правила гри без людини. Результат — у window.__out (рядки PASS/FAIL).
-import { newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
+import { buildSpire, placeSpire, makeTower, SPIRE_GAP, SPIRE_HP, newGame, step, hit, kill, pick, biomeOf, spotIn, HALF, EDGE, tempAt, ROBO, NO_SPAWN, SEE, PICK_R, build, scrap, makeOwn, COST_METAL, TREES, priceOf, slotCost, unlock, isOpen, UNLOCK } from './game.js';
 export async function run({ setG }) {
   const out = window.__out = [], ok = (n, c, v = '') => out.push(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' → ' + v}`);
   const g = newGame(); setG(g); const run = (s, i = {}) => { for (let t = 0; t < s; t += 0.02) step(g, 0.02, i); };
@@ -81,6 +81,38 @@ export async function run({ setG }) {
     G.bp = 5; ok('відкрити «будівництво» за 3 схеми', unlock(G, 'build') === 'ok' && isOpen(G, 'build') && G.bp === 5 - UNLOCK.build, G.bp);
     ok('відкриті блоки зберігаються', newGame(JSON.parse(JSON.stringify({ open: G.open }))).open.includes('build'));
     ok('шапка лише для краси: 100 ХП', r.max === 100);
+    // ШПИЛІ: 100 + 5 за блок, ставиш там, де стоїш, між ними 60; приманюють, б'ють, притягують і роблять гайки, лікують, будують
+    { const keep = G.mine.splice(0), kb = G.bots.splice(0), ki = G.items.splice(0), px = G.p.x, py = G.p.y;
+      ok('шпиль: 100 + 5 за блок', priceOf({ spire: true, prog: [{ f: 'make' }, { f: 'pull' }] }).metal === 110);
+      G.stpl[0] = { name: 'Ш1', spire: true, prog: [{ f: 'make' }] }; G.metal = 104; G.sinv.length = 0;
+      ok('мало металу - шпиль не збудувати', buildSpire(G, 0) === 'poor' && G.metal === 104);
+      G.metal = 200; ok('збудований шпиль іде в сумку', buildSpire(G, 0) === 'ok' && G.metal === 95 && G.sinv.length === 1);
+      G.p.x = 5; G.p.y = 5; ok('біля верстака не поставити', placeSpire(G) === 'bench' && G.sinv.length === 1);
+      G.p.x = 200; G.p.y = 0; const a = placeSpire(G); ok('шпиль стає там, де стоїш', a && a.x === 200 && a.y === 0 && G.towers.includes(a) && a.hp === SPIRE_HP);
+      G.metal = 200; buildSpire(G, 0); G.p.x = 200 + SPIRE_GAP - 5; ok('ближче 60 до іншого шпиля — не можна', placeSpire(G) === 'near' && G.sinv.length === 1);
+      G.p.x = 200 + SPIRE_GAP + 5; ok('далі 60 — можна', typeof placeSpire(G) === 'object' && G.towers.length === 2);
+      G.towers.length = 0; G.p.x = -300; G.p.y = -300;
+      // робить гайку, а «притягнути» — забирає її тобі
+      const m = makeTower({ name: 'М', prog: [{ f: 'make' }, { f: 'pull' }] }, { x: 200, y: 0 }); G.towers.push(m); const m0 = G.metal;
+      go(1); ok('шпиль робить гайку', G.items.length === 1, G.items.length); go(5); ok('притягнута гайка йде в інвентар', G.metal > m0 && G.items.length <= 1, [G.metal - m0, G.items.length]);
+      G.towers.length = 0; G.items.length = 0;
+      // приманює ворогів, ті б'ють шпиль; шпиль б'є їх атакою
+      const l = makeTower({ name: 'П', prog: [{ f: 'lure' }, { f: 'attack' }] }, { x: 200, y: 0 }); G.towers.push(l);
+      const e = { ...newGame().bots[0], x: 280, y: 0, hp: 1000, cd: 0 }; G.bots.push(e);
+      go(0.1); ok('приманений ворог біжить до шпиля здалеку (80)', e.chase && e.x < 280, e.x); go(10);
+      ok('ворог б\'є шпиль, а шпиль б\'є ворога', l.hp < SPIRE_HP && e.hp < 1000, [l.hp, e.hp]);
+      l.hp = 1; go(3); ok('зламаний шпиль зникає', !G.towers.includes(l));
+      G.bots.length = 0;
+      // лікує наших роботів і будує роботів із шаблону
+      const h = makeTower({ name: 'Л', prog: [{ f: 'heal' }] }, { x: 200, y: 0 }), v = makeOwn({ name: 'В', acc: [], prog: [] }, { x: 215, y: 0 }); v.hp = 50; G.towers.push(h); G.mine.push(v); go(0.1);
+      ok('шпиль лікує нашого робота поруч (до 24)', v.hp === 60, v.hp);
+      G.towers.length = 0; G.mine.length = 0; G.tpl[5] = { name: 'ВІД ШПИЛЯ', acc: [], prog: [{ f: 'attack' }] }; G.metal = 100;
+      const bt = makeTower({ name: 'Б', prog: [{ f: 'build', n: 5 }] }, { x: 200, y: 0 }); G.towers.push(bt); go(0.1);
+      ok('шпиль будує робота з шаблону', G.mine.some((x) => x.name === 'ВІД ШПИЛЯ') && G.metal === 75, [G.mine.length, G.metal]);
+      ok('шпиль не ходить', bt.x === 200 && bt.y === 0);
+      const sv = newGame(JSON.parse(JSON.stringify({ stpl: G.stpl, sinv: [{ name: 'С', prog: [] }], towers: [{ name: 'Т', prog: [{ f: 'make' }], x: 10, y: 90, hp: 120 }] })));
+      ok('шпилі, шаблони й сумка зберігаються', sv.towers.length === 1 && sv.towers[0].hp === 120 && sv.towers[0].gen && sv.stpl[0]?.name === 'Ш1' && sv.sinv.length === 1);
+      G.towers.length = 0; G.tpl[5] = null; G.p.x = px; G.p.y = py; G.mine.push(...keep); G.bots.push(...kb); G.items.push(...ki); }
     // нові блоки: ВИПАДКОВО … АБО …, до холоду / тепла, температура < N
     { const keep = G.mine.splice(0), kb = G.bots.splice(0);
       let a = 0, b = 0; for (let i = 0; i < 200; i++) { const o = makeOwn({ name: 'В', acc: [], prog: [{ f: 'or', body: [{ f: 'attack' }], else: [{ f: 'stun' }] }] }, { x: 300, y: 0 }); const v = o.gen.next().value; if (v.f === 'attack') a++; else if (v.f === 'stun') b++; }
@@ -102,8 +134,8 @@ export async function run({ setG }) {
     const it0 = { kind: 'metal', v: 2, x: 62, y: 0, vx: 0, vy: 0, age: 1, fly: false }; const mA = G.metal; G.items.push(it0); go(2); ok('без мішечка «зібрати» теж працює', G.metal >= mA + 2 && !G.items.includes(it0), G.metal - mA);
     G.mine.splice(G.mine.indexOf(c0), 1); G.items.length = 0; for (const q of G.piles) q.left = 0;
     const c = makeOwn({ name: 'ЗБИРАЧ', acc: ['bag'], prog: [{ f: 'if', c: 'c_res', body: [{ f: 'go_res' }, { f: 'collect' }] }, { f: 'until', c: 'c_band', body: [{ f: 'go_band' }] }] }, { x: 60, y: 0 }); G.mine.push(c);
-    for (let i = 0; i < 3; i++) G.items.push({ kind: 'metal', v: 2, x: 66 + i, y: 4, vx: 0, vy: 0, age: 1, fly: false });
-    const m0 = G.metal; go(2.5); ok('зібраний метал одразу в інвентарі, далеко від верстака', G.metal === m0 + 6 && c.bag === 0 && G.items.length === 0 && Math.hypot(c.x, c.y) > 20, [G.metal - m0, Math.round(Math.hypot(c.x, c.y))]);
+    const mine3 = []; for (let i = 0; i < 3; i++) { const it = { kind: 'metal', v: 2, x: 66 + i, y: 4, vx: 0, vy: 0, age: 1, fly: false }; mine3.push(it); G.items.push(it); }
+    const m0 = G.metal; go(2.5); ok('зібраний метал одразу в інвентарі, далеко від верстака', G.metal >= m0 + 6 && c.bag === 0 && mine3.every((it) => !G.items.includes(it)) && Math.hypot(c.x, c.y) > 20, [G.metal - m0, Math.round(Math.hypot(c.x, c.y))]);
     { const keep = G.mine.splice(0); const dig2 = (mods) => { const q = { x: 300, y: 300, left: 99, max: 99, bp: 0 }; G.piles.push(q); const r = makeOwn({ name: 'К', acc: [], mods, prog: [{ f: 'collect' }] }, { x: 301, y: 300 }); G.mine.length = 0; G.mine.push(r); go(4); G.piles.splice(G.piles.indexOf(q), 1); return 99 - q.left; };
       const slow = dig2([]), fast = dig2(['collect', 'collect']); ok('модуль збирання: копає швидше', fast > slow * 1.6, [slow, fast]); G.mine.length = 0; G.mine.push(...keep); }
     // аура лікує, конус оглушає, самознищення
