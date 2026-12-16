@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Залізні роботи: класика</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="../rank.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#2a2426">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="hud">
+    <div id="hp"><i></i><span id="hpt"></span></div>
+    <div id="counts">
+      <div class="row"><b id="i-metal"></b><span id="metal"></span></div>
+      <div class="row"><b id="i-bp"></b><span id="bp"></span></div>
+      <div class="row"><b id="i-made"></b><span id="made"></span></div>
+    </div>
+  </div>
+  <canvas id="mini" width="90" height="90" aria-label="Мінімапа"></canvas>
+  <button id="hub2" aria-label="Інші ігри">🛡️</button>
+  <div id="toast"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="pad"><button id="b-use" hidden></button><button id="b-pick"></button><button id="b-hit"></button></div>
+  <div id="bench" hidden><div class="frame">
+    <div id="slots"></div>
+    <button id="b-close" aria-label="Закрити"></button>
+    <div id="left">
+      <div id="rname"></div>
+      <div id="rpic"></div>
+      <div id="accs"></div>
+      <div id="mods"></div>
+      <button id="b-code"></button>
+      <div id="price"></div>
+      <button id="b-build"></button>
+    </div>
+    <div id="code"></div>
+    <div id="fns"><button id="fold" aria-label="Сховати або показати функції"></button><div id="fnlist"></div></div>
+  </div></div>
+  <div id="menu"><div class="box">
+    <button id="hub" aria-label="Інші ігри">🛡️</button>
+    <div id="title"></div>
+    <button id="play" class="big"></button>
+    <div id="help"></div>
+  </div></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
