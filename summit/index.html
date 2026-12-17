@@ -8,8 +8,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b3f6b'); tg.setBackgroundColor?.('#1b3f6b'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Холодна вершина</title>
-  <script type="module" crossorigin src="./game.js?v=Ci0Sm3P2"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=Cck6vp1g">
+  <script type="module" crossorigin src="./game.js?v=CEAFXfnx"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=Ckw_6oHT">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -17,6 +17,7 @@
   <div id="frost"></div>
   <div id="hud">
     <div id="hpbar"><i></i><span></span></div>
+    <div id="tbar"><b>❄</b><div id="tscale"><i id="tmark"></i></div><b>🔥</b></div>
     <div id="stats"><span id="h-alt"></span><span id="h-temp"></span><span id="h-money"></span></div>
     <div id="h-best"></div>
     <div id="h-storm" class="hidden"></div>
