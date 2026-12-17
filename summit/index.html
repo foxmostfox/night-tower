@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="../rank.js"></script>
+  <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b3f6b'); tg.setBackgroundColor?.('#1b3f6b'); } }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
+  <title>Холодна вершина</title>
+  <script type="module" crossorigin src="./game.js?v=BO5Nk4ut"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=RDTJDUHT">
+</head>
+<body>
+  <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
+  <canvas id="game"></canvas>
+  <div id="frost"></div>
+  <div id="hud">
+    <div id="hpbar"><i></i><span></span></div>
+    <div id="stats"><span id="h-alt"></span><span id="h-temp"></span><span id="h-money"></span></div>
+    <div id="h-best"></div>
+  </div>
+  <div id="msg"></div>
+  <button id="b-cam" aria-label="Камера">👁</button>
+  <div id="touch" class="hidden"><div id="joy"><i></i></div><button id="t-jump" aria-label="Стрибок">⤒</button></div>
+  <div id="panel" class="hidden"></div>
+  <div id="overlay">
+    <h1>Холодна вершина</h1>
+    <p class="sub">Видерись на гору з мільйонів стовпчиків. Вершина — 2000 дюймів. Що вище, то холодніше.</p>
+    <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big">Грати</button></div>
+    <div id="record"></div>
+    <div id="keys">WASD — іти · Shift — бігти · Пробіл — стрибок · Миша — роздивлятися · V — камера</div>
+  </div>
+  <pre id="test" class="hidden"></pre>
+</body>
+</html>
