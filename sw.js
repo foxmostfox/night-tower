@@ -1,7 +1,7 @@
 // «Запам'ятовувач» гри (service worker): коли інтернет є — зберігає всі файли гри на телефоні,
 // коли інтернету нема — віддає їх із пам'яті. Тож гра відкривається й без інтернету.
 // Нову версію гри він теж підхоплює: спершу пробує інтернет, а з пам'яті бере лише якщо інтернету нема.
-const CACHE = "night-tower-v72";
+const CACHE = "night-tower-v73";
 const CORE = ["./", "rank.js", "index.html", "style.css", "manifest.json", "icon-192.png", "icon-512.png",
   "js/main.js", "js/engine.js", "js/config.js", "js/meta.js", "js/assets.js",
   // друга гра — «Стрибок у ритмі»
@@ -17,7 +17,9 @@ const CORE = ["./", "rank.js", "index.html", "style.css", "manifest.json", "icon
   "tiles/", "tiles/index.html", "tiles/game.js", "tiles/game.css",
   // шоста гра — «Залізні роботи» (код просто тут, у webapp/robots)
   "robots/", "robots/index.html", "robots/style.css",
-  "robots/js/main.js", "robots/js/game.js", "robots/js/art.js", "robots/js/font.js", "robots/js/bench.js", "robots/img/aks.png"];
+  "robots/js/main.js", "robots/js/game.js", "robots/js/art.js", "robots/js/font.js", "robots/js/bench.js", "robots/img/aks.png",
+  // сьома гра — «Холодна вершина» (збирається в ~/summit: ./telegram.sh)
+  "summit/", "summit/index.html", "summit/game.js", "summit/game.css"];
 // сторінка (адреса, що закінчується на «/») → її index.html; так кожна гра відкриває саму себе
 const pageKey = url => (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
 const TG_SCRIPT = "https://telegram.org/js/telegram-web-app.js";

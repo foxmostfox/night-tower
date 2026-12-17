@@ -19,6 +19,7 @@
     const done = Object.entries(rhythm?.levels || {}).filter(([, l]) => l?.done); if (done.length) s.rhythm = Object.fromEntries(done.map(([id, l]) => [id, [Math.max(1, int(l.attempts)), Math.max(1, Math.round(l.bestTime || 1))]]));
     let earned = 0; for (const w of read('bf.worlds') || []) { if (w.test) continue; const m = /"earned":([\d.e+]+)/.exec(ls('bf.world.' + w.id) || ''); if (m) earned = Math.max(earned, int(m[1])); } if (earned) s.factory = earned;
     const rb = read('rb_save_v1'); if (rb && rb.kills > 0) s.robots = [int(rb.kills), int(rb.metal)];   // «Залізні роботи»: зламано ворогів, потім метал
+    const cv = read('cv_save_v1'); if (cv && cv.best >= 1) s.summit = [Math.min(2000, int(cv.best)), int(cv.summits)];   // «Холодна вершина»: найвища точка (дюйми), потім скільки разів на вершині
     return s;
   }
 
