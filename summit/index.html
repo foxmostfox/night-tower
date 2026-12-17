@@ -8,8 +8,8 @@
   <script>{ const tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#1b3f6b'); tg.setBackgroundColor?.('#1b3f6b'); } }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});</script>
   <title>Холодна вершина</title>
-  <script type="module" crossorigin src="./game.js?v=BO5Nk4ut"></script>
-  <link rel="stylesheet" crossorigin href="./game.css?v=RDTJDUHT">
+  <script type="module" crossorigin src="./game.js?v=BWH9K5VG"></script>
+  <link rel="stylesheet" crossorigin href="./game.css?v=Ccv71nki">
 </head>
 <body>
   <script>if (location.search.includes('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)) document.body.classList.add('touch');</script>
@@ -21,15 +21,19 @@
     <div id="h-best"></div>
   </div>
   <div id="msg"></div>
+  <div id="cross" class="hidden"></div>
   <button id="b-cam" aria-label="Камера">👁</button>
-  <div id="touch" class="hidden"><div id="joy"><i></i></div><button id="t-jump" aria-label="Стрибок">⤒</button></div>
+  <button id="b-map" class="hidden" aria-label="Мапа">🗺️</button>
+  <div id="hotbar"></div>
+  <button id="act" class="hidden"></button>
+  <div id="touch" class="hidden"><div id="joy"><i></i></div><button id="t-jump" aria-label="Стрибок">⤒</button><button id="t-use" aria-label="Застосувати">✋</button></div>
   <div id="panel" class="hidden"></div>
   <div id="overlay">
     <h1>Холодна вершина</h1>
-    <p class="sub">Видерись на гору з мільйонів стовпчиків. Вершина — 2000 дюймів. Що вище, то холодніше.</p>
+    <p class="sub">Видерись на криву гору з тисяч стовпчиків. Вершина — 2000 дюймів. Що вище, то холодніше. Палки, крюки, їжу й куртки купуй у крамниці табору.</p>
     <div class="menu-btns"><button class="small" onclick="location.href='../hub/' + location.search">🛡️ Інші ігри</button><button id="play" class="big">Грати</button></div>
     <div id="record"></div>
-    <div id="keys">WASD — іти · Shift — бігти · Пробіл — стрибок · Миша — роздивлятися · V — камера</div>
+    <div id="keys">WASD — іти · Shift — бігти · Пробіл — стрибок · Миша — роздивлятися · V — камера<br>1…0 — обрати річ · F або клац — застосувати · E — крамниця / підтягнутись · M — мапа</div>
   </div>
   <pre id="test" class="hidden"></pre>
 </body>
